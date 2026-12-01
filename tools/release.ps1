@@ -1,6 +1,7 @@
 ﻿# Собирает файлы релиза в папку dist:
 #   BatteryBar-<версия>-Setup.exe     — установщик (Inno Setup)
 #   BatteryBar-<версия>-Portable.zip  — портативная версия: один exe + метка portable (данные хранятся рядом)
+#   SHA256SUMS.txt                    — контрольные суммы обоих файлов, их тоже прикладываем к релизу
 # Обеим версиям нужен .NET 9 Desktop Runtime. Версия берётся из <Version> в BatteryBar.csproj.
 # Запуск: powershell -ExecutionPolicy Bypass -File tools\release.ps1
 $ErrorActionPreference = 'Stop'
@@ -39,4 +40,9 @@ Compress-Archive -Path $portable -DestinationPath (Join-Path $dist "BatteryBar-$
 if ($LASTEXITCODE -ne 0) { throw 'Сборка установщика не удалась' }
 
 Remove-Item $portableBuild, $portable -Recurse -Force
+
+# Контрольные суммы: по ним обновление сверяет файл, когда API GitHub недоступно. Файл нужно приложить к релизу.
+$sums = Get-ChildItem $dist -File | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+[IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")
+
 Get-ChildItem $dist -File | ForEach-Object { '{0}  {1:N1} МБ' -f $_.Name, ($_.Length / 1MB) }
