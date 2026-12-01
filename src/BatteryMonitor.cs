@@ -54,7 +54,8 @@ internal sealed class BatteryMonitor : IDisposable
         (id.StartsWith("logi:", StringComparison.Ordinal) && !id.EndsWith("|255", StringComparison.Ordinal))
         || id.StartsWith("razer:", StringComparison.Ordinal)
         || id.StartsWith("aula:", StringComparison.Ordinal)
-        || id.StartsWith("akko:", StringComparison.Ordinal);
+        || id.StartsWith("akko:", StringComparison.Ordinal)
+        || id.StartsWith("compx:", StringComparison.Ordinal);
 
     private void Run()
     {

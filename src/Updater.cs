@@ -55,12 +55,27 @@ internal sealed class Updater
             Log.Write($"update: current {Current}, latest {info.Version}");
             Set(Available != null ? UpdateState.Available : UpdateState.UpToDate);
         }
+        catch (RateLimitException ex)
+        {
+            Log.Write($"update check: GitHub rate limit, resets at {ex.ResetsAt:HH:mm:ss}");
+            Error = L.UpdateRateLimited(Math.Max(1, (int)Math.Ceiling((ex.ResetsAt - DateTime.Now).TotalMinutes)));
+            Set(UpdateState.Failed);
+        }
         catch (Exception ex)
         {
             Log.Error("update check", ex);
             Error = ex is HttpRequestException or TaskCanceledException ? L.UpdateNoConnection : ex.Message;
             Set(UpdateState.Failed);
         }
+    }
+
+    /// <summary>
+    /// GitHub ограничил запросы без аккаунта (60 в час с одного адреса — общий лимит для всех программ на этом адресе).
+    /// Это не обрыв связи, поэтому и сообщение другое: когда можно повторить.
+    /// </summary>
+    private sealed class RateLimitException(DateTime resetsAt) : Exception("GitHub rate limit")
+    {
+        public DateTime ResetsAt { get; } = resetsAt;
     }
 
     /// <param name="exitApp">Закрыть программу — установщику и замене exe нужны свободные файлы.</param>
@@ -136,6 +151,15 @@ internal sealed class Updater
     private async Task<UpdateInfo> FetchLatestAsync()
     {
         using var response = await Http.GetAsync(LatestReleaseApi);
+        // Лимит: 403 или 429 и «осталось 0 запросов»; время сброса — в секундах Unix.
+        if ((int)response.StatusCode is 403 or 429
+            && response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0")
+        {
+            var resets = response.Headers.TryGetValues("X-RateLimit-Reset", out var r) && long.TryParse(r.FirstOrDefault(), out long unix)
+                ? DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime
+                : DateTime.Now.AddHours(1);
+            throw new RateLimitException(resets);
+        }
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = doc.RootElement;
