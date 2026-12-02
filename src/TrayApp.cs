@@ -102,6 +102,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new AulaProvider(),
             new AkkoProvider(),
             new CompxMouseProvider(),
+            new LamzuProvider(),
             new DualSenseProvider(),
             new DualShock4Provider(),
             new XboxProvider(),

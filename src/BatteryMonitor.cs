@@ -48,11 +48,12 @@ internal sealed class BatteryMonitor : IDisposable
         _wake.Set();
     }
 
-    // Мыши Logitech и Razer и клавиатуры AULA засыпают, и ресивер их не видит — держим последнее значение, пока не ответят.
-    // Logitech по проводу (слот 0xFF) не засыпает: пропал — значит, кабель вынули, запись убираем сразу.
+    // Мыши Logitech, Razer и LAMZU и клавиатуры AULA засыпают, и ресивер их не видит — держим последнее значение, пока не ответят.
+    // Logitech по проводу (слот 0xFF) и LAMZU по кабелю (префикс lamzu-usb:) не засыпают: пропали — значит, кабель вынули.
     private static bool IsSticky(string id) =>
         (id.StartsWith("logi:", StringComparison.Ordinal) && !id.EndsWith("|255", StringComparison.Ordinal))
         || id.StartsWith("razer:", StringComparison.Ordinal)
+        || id.StartsWith("lamzu:", StringComparison.Ordinal) // не lamzu-usb:
         || id.StartsWith("aula:", StringComparison.Ordinal)
         || id.StartsWith("akko:", StringComparison.Ordinal)
         || id.StartsWith("compx:", StringComparison.Ordinal);
@@ -210,8 +211,11 @@ internal sealed class BatteryMonitor : IDisposable
             {
                 // Старые записи Logitech без «|» в Id — от прежней версии, где Id строился по имени.
                 bool legacy = e.Device.Id.StartsWith("logi:", StringComparison.Ordinal) && !e.Device.Id.Contains('|');
+                // Первая версия модуля запоминала кабель LAMZU как lamzu:…:001C. Кабель не засыпает.
+                bool legacyLamzuCable = e.Device.Id.StartsWith("lamzu:", StringComparison.Ordinal)
+                    && e.Device.Id.EndsWith(":001C", StringComparison.OrdinalIgnoreCase);
                 // Аксессуары Razer без батареи (подсветка) прошлые версии ошибочно запоминали.
-                if (IsSticky(e.Device.Id) && !legacy && !Providers.RazerProvider.IsAccessoryId(e.Device.Id)
+                if (IsSticky(e.Device.Id) && !legacy && !legacyLamzuCable && !Providers.RazerProvider.IsAccessoryId(e.Device.Id)
                     && now - e.Seen <= StickyStaleAfter)
                     _lastSeen[e.Device.Id] = (e.Device, e.Seen);
             }
