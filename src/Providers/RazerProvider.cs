@@ -179,8 +179,8 @@ internal sealed class RazerProvider : IBatteryProvider
     /// <summary>
     /// Какая мышь подключена к Mouse Dock Pro. Док отдаёт таблицу слотов (класс 0x00, команда 0xBF, transaction id 0x3F):
     /// arguments[0] — число слотов, дальше по 3 байта на слот — флаг и код мыши (PID, старший байт первым).
-    /// Формат — по разбору протокола в OpenRazer (PR #2817), на нашей стороне ещё не проверен на настоящем доке,
-    /// поэтому ответ пишем в журнал, а незнакомый код просто не используем.
+    /// Формат — по разбору протокола в OpenRazer (PR #2817), подтверждён отчётом с Cobra Pro (ответ 02 01 00 B0 00 FF FF).
+    /// Ответ пишем в журнал, а незнакомый код не используем.
     /// </summary>
     private string? DockedMouse(SafeFileHandle handle, string path)
     {
@@ -191,7 +191,8 @@ internal sealed class RazerProvider : IBatteryProvider
             _lastDockAnswer[path] = raw;
             Log.Write($"razer dock slots: {raw}");
         }
-        if (rx == null) return null;
+        // Док занят или ответ перебил Synapse — мышь вряд ли сменилась, оставляем прежнее название.
+        if (rx == null) return _lastDockMouse.GetValueOrDefault(path);
 
         int count = Math.Min((int)rx[9], 26);
         for (int i = 0; i < count; i++)
@@ -199,11 +200,15 @@ internal sealed class RazerProvider : IBatteryProvider
             int at = 10 + 3 * i;
             int pid = rx[at + 1] << 8 | rx[at + 2];
             if (pid is 0 or 0xFFFF) continue;
-            if (DockMice.TryGetValue(pid, out var name)) return name;
+            if (DockMice.TryGetValue(pid, out var name)) return _lastDockMouse[path] = name;
             if (_unknownDockPid.Add(pid)) Log.Write($"razer dock: unknown mouse pid {pid:X4}");
         }
+        _lastDockMouse.Remove(path);
         return null;
     }
+
+    // Последняя модель мыши, которую назвал док (по пути устройства).
+    private readonly Dictionary<string, string> _lastDockMouse = new();
 
     private readonly Dictionary<string, string> _lastDockAnswer = new();
     private readonly HashSet<int> _unknownDockPid = new();

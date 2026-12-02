@@ -123,6 +123,10 @@ public static class L
     public static string UpdateInstalling => T("Устанавливаем — BatteryBar перезапустится", "Installing — BatteryBar will restart");
     public static string UpdateFailed(string e) => T($"Не удалось: {e}", $"Failed: {e}");
     public static string UpdateNoConnection => T("нет связи с GitHub", "can't reach GitHub");
+    public static string UpdateRateLimited(int minutes) => T(
+        $"GitHub временно ограничил проверки с этого адреса — попробуйте через {minutes} мин",
+        $"GitHub is temporarily limiting checks from this address — try again in {minutes} min");
+    public static string UpdateNoChecksum => T("нет контрольной суммы файла — скачайте обновление со страницы релиза", "the file has no checksum — download the update from the release page");
     public static string UpdateNoFile => T("в релизе нет файла для этой версии программы", "the release has no file for this edition");
     public static string UpdateBadChecksum => T("скачанный файл повреждён (не совпала контрольная сумма)", "the downloaded file is corrupted (checksum mismatch)");
     public static string UpdateCheckButton => T("Проверить", "Check");

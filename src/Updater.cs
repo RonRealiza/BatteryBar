@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -7,6 +8,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,10 +23,14 @@ internal sealed record UpdateInfo(Version Version, string PageUrl, string? Setup
 /// Проверка и установка обновлений с GitHub Releases. Один запрос к открытому API GitHub, без аккаунта и без
 /// отправки данных о пользователе. Обычная версия обновляется установщиком в тихом режиме, портативная —
 /// заменой своего exe. Скачанный файл сверяется с контрольной суммой, которую публикует GitHub.
+/// Если API исчерпало лимит запросов (он общий на внешний адрес), версию узнаём с обычной страницы релиза,
+/// а суммы — из файла SHA256SUMS.txt рядом с установщиком.
 /// </summary>
 internal sealed class Updater
 {
     private const string LatestReleaseApi = "https://api.github.com/repos/RonRealiza/BatteryBar/releases/latest";
+    private const string LatestReleasePage = DeviceReport.RepoUrl + "/releases/latest";
+    private const string SumsFile = "SHA256SUMS.txt";
 
     /// <summary>Версия запущенной программы (без номера сборки). Объявлена до Http: её использует User-Agent.</summary>
     public static Version Current { get; } = Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0));
@@ -50,10 +56,16 @@ internal sealed class Updater
         Set(UpdateState.Checking);
         try
         {
-            var info = await Task.Run(FetchLatestAsync);
+            var info = await Task.Run(FetchLatestOrWebAsync);
             Available = info.Version > Current ? info : null;
             Log.Write($"update: current {Current}, latest {info.Version}");
             Set(Available != null ? UpdateState.Available : UpdateState.UpToDate);
+        }
+        catch (RateLimitException ex)
+        {
+            Log.Write($"update check: GitHub rate limit, resets at {ex.ResetsAt:HH:mm:ss}");
+            Error = L.UpdateRateLimited(Math.Max(1, (int)Math.Ceiling((ex.ResetsAt - DateTime.Now).TotalMinutes)));
+            Set(UpdateState.Failed);
         }
         catch (Exception ex)
         {
@@ -61,6 +73,15 @@ internal sealed class Updater
             Error = ex is HttpRequestException or TaskCanceledException ? L.UpdateNoConnection : ex.Message;
             Set(UpdateState.Failed);
         }
+    }
+
+    /// <summary>
+    /// GitHub ограничил запросы без аккаунта (60 в час с одного адреса — общий лимит для всех программ на этом адресе).
+    /// Это не обрыв связи, поэтому и сообщение другое: когда можно повторить.
+    /// </summary>
+    private sealed class RateLimitException(DateTime resetsAt) : Exception("GitHub rate limit")
+    {
+        public DateTime ResetsAt { get; } = resetsAt;
     }
 
     /// <param name="exitApp">Закрыть программу — установщику и замене exe нужны свободные файлы.</param>
@@ -76,6 +97,13 @@ internal sealed class Updater
             Set(UpdateState.Failed);
             return;
         }
+        // Без контрольной суммы файл не запускаем.
+        if (sha == null)
+        {
+            Error = L.UpdateNoChecksum;
+            Set(UpdateState.Failed);
+            return;
+        }
 
         try
         {
@@ -87,7 +115,7 @@ internal sealed class Updater
             string file = Path.Combine(dir, Path.GetFileName(new Uri(url).LocalPath));
 
             await Task.Run(() => DownloadAsync(url, file));
-            if (sha != null && !string.Equals(await Task.Run(() => Sha256(file)), sha, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(await Task.Run(() => Sha256(file)), sha, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException(L.UpdateBadChecksum);
 
             Set(UpdateState.Installing);
@@ -133,9 +161,75 @@ internal sealed class Updater
         Process.Start(new ProcessStartInfo(current, "--updated") { UseShellExecute = false });
     }
 
+    private async Task<UpdateInfo> FetchLatestOrWebAsync()
+    {
+        try
+        {
+            return await FetchLatestAsync();
+        }
+        catch (RateLimitException)
+        {
+            try
+            {
+                var info = await FetchFromWebAsync();
+                Log.Write("update: GitHub API rate limit, used the release page instead");
+                return info;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("update release page", ex);
+            }
+            throw; // страница тоже не помогла — скажем про лимит
+        }
+    }
+
+    /// <summary>
+    /// Последний релиз без API: страница releases/latest перенаправляет на страницу тега, имена файлов известны,
+    /// суммы — в SHA256SUMS.txt. Нет файла с суммами — версию покажем, но установить не дадим (см. InstallAsync).
+    /// </summary>
+    private async Task<UpdateInfo> FetchFromWebAsync()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, LatestReleasePage);
+        request.Headers.Accept.ParseAdd("text/html");
+        using var response = await Http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        string page = response.RequestMessage?.RequestUri?.ToString() ?? "";
+        var tag = Regex.Match(page, @"/releases/tag/(v?(\d+\.\d+\.\d+))$");
+        if (!tag.Success) throw new InvalidDataException($"unexpected release page: {page}");
+
+        string files = $"{DeviceReport.RepoUrl}/releases/download/{tag.Groups[1].Value}/";
+        string number = tag.Groups[2].Value;
+        string setup = $"BatteryBar-{number}-Setup.exe", portable = $"BatteryBar-{number}-Portable.zip";
+
+        using var sumsResponse = await Http.GetAsync(files + SumsFile);
+        var sums = sumsResponse.IsSuccessStatusCode
+            ? ParseSums(await sumsResponse.Content.ReadAsStringAsync())
+            : new Dictionary<string, string>();
+        return new UpdateInfo(Normalize(Version.Parse(number)), page,
+            files + setup, sums.GetValueOrDefault(setup), files + portable, sums.GetValueOrDefault(portable));
+    }
+
+    /// <summary>Строки «сумма  имя файла» (формат sha256sum); всё остальное пропускаем.</summary>
+    private static Dictionary<string, string> ParseSums(string text)
+    {
+        var sums = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Regex.Matches(text, @"^([0-9a-fA-F]{64})[ \t]+\*?([^\s].*?)[ \t]*\r?$", RegexOptions.Multiline))
+            sums[m.Groups[2].Value] = m.Groups[1].Value;
+        return sums;
+    }
+
     private async Task<UpdateInfo> FetchLatestAsync()
     {
         using var response = await Http.GetAsync(LatestReleaseApi);
+        // Лимит: 403 или 429 и «осталось 0 запросов»; время сброса — в секундах Unix.
+        if ((int)response.StatusCode is 403 or 429
+            && response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0")
+        {
+            var resets = response.Headers.TryGetValues("X-RateLimit-Reset", out var r) && long.TryParse(r.FirstOrDefault(), out long unix)
+                ? DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime
+                : DateTime.Now.AddHours(1);
+            throw new RateLimitException(resets);
+        }
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = doc.RootElement;

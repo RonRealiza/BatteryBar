@@ -57,7 +57,8 @@
 | AirPods и Beats | ✅ проверено на AirPods Pro 2 |
 | Клавиатура Zornher ZH870 | ✅ проверено |
 | DualShock 4 | 🧪 должно работать |
-| Беспроводные мыши Razer, в том числе через Mouse Dock Pro | ✅ проверено на Cobra Pro с Mouse Dock Pro |
+| Беспроводные мыши Razer, в том числе через Mouse Dock Pro | ✅ проверено на Basilisk V3 Pro и на Cobra Pro с Mouse Dock Pro |
+| Мыши LAMZU TORN и семейства Atlantis (ресивер 1K и кабель) | 🧪 должно работать |
 | Мышь LAMZU Maya X (ресивер 8K, ресивер 1K и кабель) | ✅ проверено на Maya X с ресивером 8K и по кабелю |
 | Клавиатуры и гарнитуры Razer | 🧪 должно работать |
 | Клавиатуры AULA с ресивером 2.4G (F75, F87, AU75 и другие) | ✅ проверено на AU75 |

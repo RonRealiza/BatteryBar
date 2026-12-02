@@ -41,7 +41,9 @@ internal sealed class LamzuProvider : IBatteryProvider
         foreach (var dev in DeviceList.Local.GetHidDevices(VendorId)
                      .Where(d => ProductIds.Contains(d.ProductID) && IsBatteryInterface(d)))
         {
-            string id = $"lamzu:{dev.VendorID:X4}:{dev.ProductID:X4}";
+            // Кабель (001C) не засыпает: пропал — значит, вынули, BatteryMonitor такую запись не удерживает.
+            string prefix = dev.ProductID == 0x001C ? "lamzu-usb" : "lamzu";
+            string id = $"{prefix}:{dev.VendorID:X4}:{dev.ProductID:X4}";
             try
             {
                 if (!dev.TryOpen(out var stream)) continue;
