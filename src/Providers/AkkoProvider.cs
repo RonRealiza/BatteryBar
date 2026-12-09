@@ -7,9 +7,12 @@ using HidSharp;
 namespace BatteryBar.Providers;
 
 /// <summary>
-/// Клавиатуры Akko и MonsGeek на чипах RongYuan (в том числе магнитные, например Akko 5075 V5 TMR) через 2.4 ГГц ресивер.
+/// Клавиатуры Akko и MonsGeek на чипах RongYuan (в том числе магнитные, например Akko 5075 V5 TMR) и мыши на тех же
+/// ресиверах (например, AJAZZ AJ179 APEX) через 2.4 ГГц ресивер.
 /// Протокол — по monsgeek-akko-linux и Open-Akko: служебная коллекция 0xFFFF:0x0002, feature-отчёты по 64 байта
-/// (номер отчёта 0). Команда ресиверу 0xF7 — его состояние: [0] есть ответ, [1] заряд 0–100, [3] идёт зарядка.
+/// (номер отчёта 0). Команда ресиверу 0xF7 — его состояние: [0] есть ответ, [1] заряд клавиатуры 0–100, [3] клавиатура
+/// заряжается, [6] кто на связи (1 — клавиатура, 2 — мышь, 3 — обе). Заряд мыши — в [2]: так ответил ресивер AJAZZ
+/// с мышью (02 в [6], 99% и затем 98% в [2]); признака зарядки мыши в ответе не нашлось.
 /// Ресивер отвечает сам, по последнему пакету от клавиатуры, — клавиатуре ничего не отправляется.
 /// </summary>
 /// <remarks>
@@ -52,14 +55,19 @@ internal sealed class AkkoProvider : IBatteryProvider
                         _lastRaw = raw;
                     }
 
-                    // Со смещением на номер отчёта: [2] — заряд, [7] — клавиатура на связи (1 или 3, как в Open-Akko).
-                    // Признак «есть ответ» в [1] ресивер 38EE не выставляет (у Akko 5075 V5 TMR там 0), поэтому не смотрим на него.
-                    // Сразу после включения ресивер отвечает нулевым зарядом, пока клавиатура его не прислала, — такой не показываем.
-                    if (r == null || r[7] is not (1 or 3) || r[2] is < 1 or > 100) continue;
-                    bool charging = r[4] == 1;
-                    result.Add(new DeviceBattery($"akko:{dev.VendorID:X4}:{dev.ProductID:X4}", NameOf(dev), DeviceKind.Keyboard,
-                        r[2], charging ? ChargeState.Charging : ChargeState.Discharging));
-                    break; // у ресивера одна клавиатура
+                    // Со смещением на номер отчёта: [2] — заряд клавиатуры, [3] — заряд мыши, [7] — кто на связи
+                    // (бит 1 — клавиатура, бит 2 — мышь). Признак «есть ответ» в [1] ресивер 38EE не выставляет
+                    // (у Akko 5075 V5 TMR там 0), поэтому не смотрим на него. Сразу после включения ресивер отвечает
+                    // нулевым зарядом, пока устройство его не прислало, — такой не показываем.
+                    if (r == null) continue;
+                    var (keyboard, keyboardCharging, mouse) = Read(r);
+                    string id = $"akko:{dev.VendorID:X4}:{dev.ProductID:X4}";
+                    if (keyboard is { } k)
+                        result.Add(new DeviceBattery(id, NameOf(dev), DeviceKind.Keyboard,
+                            k, keyboardCharging ? ChargeState.Charging : ChargeState.Discharging));
+                    if (mouse is { } m)
+                        result.Add(new DeviceBattery(id + ":mouse", NameOf(dev), DeviceKind.Mouse, m, ChargeState.Discharging));
+                    if (result.Count > 0) break; // у ресивера одна клавиатура и одна мышь
                 }
             }
             catch (Exception ex)
@@ -68,6 +76,14 @@ internal sealed class AkkoProvider : IBatteryProvider
             }
         }
         return result;
+    }
+
+    /// <summary>Заряд клавиатуры (и идёт ли зарядка) и мыши из ответа ресивера (с номером отчёта в [0]); null — нет на связи.</summary>
+    private static (int? Keyboard, bool KeyboardCharging, int? Mouse) Read(byte[] r)
+    {
+        int? keyboard = (r[7] & 1) != 0 && r[2] is >= 1 and <= 100 ? r[2] : null;
+        int? mouse = (r[7] & 2) != 0 && r[3] is >= 1 and <= 100 ? r[3] : null;
+        return (keyboard, keyboard != null && r[4] == 1, mouse);
     }
 
     /// <summary>Служебная коллекция: страница 0xFFFF, feature-отчёт на 64 байта.</summary>
@@ -99,7 +115,7 @@ internal sealed class AkkoProvider : IBatteryProvider
         {
             Thread.Sleep(20);
             stream.GetFeature(rx);
-            if (rx[7] is 1 or 3) break;
+            if (rx[7] is >= 1 and <= 3) break;
         }
         return rx;
     }
@@ -113,8 +129,8 @@ internal sealed class AkkoProvider : IBatteryProvider
         name = name.Replace("2.4G", "", StringComparison.OrdinalIgnoreCase)
                    .Replace("Wireless", "", StringComparison.OrdinalIgnoreCase)
                    .Replace("Keyboard", "", StringComparison.OrdinalIgnoreCase)
-                   .Replace("Receiver", "", StringComparison.OrdinalIgnoreCase)
-                   .Trim();
+                   .Replace("Receiver", "", StringComparison.OrdinalIgnoreCase);
+        name = System.Text.RegularExpressions.Regex.Replace(name, @"\s+", " ").Trim();
         return name.Length > 0 ? name : d.VendorID == AkkoVendorId ? "Akko" : "MonsGeek";
     }
 }

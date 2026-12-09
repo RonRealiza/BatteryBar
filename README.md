@@ -58,11 +58,12 @@
 | Клавиатура Zornher ZH870 | ✅ проверено |
 | DualShock 4 | 🧪 должно работать |
 | Беспроводные мыши Razer, в том числе через Mouse Dock Pro | ✅ проверено на Basilisk V3 Pro и на Cobra Pro с Mouse Dock Pro |
-| Мыши LAMZU TORN и семейства Atlantis (ресивер 1K и кабель) | 🧪 должно работать |
+| Мыши на чипе CompX: LAMZU TORN и Atlantis, VXE R1, VGN, io Ergo, Lunacy и другие (ресивер и кабель) | 🧪 должно работать |
 | Мышь LAMZU Maya X (ресивер 8K, ресивер 1K и кабель) | ✅ проверено на Maya X с ресивером 8K и по кабелю |
 | Клавиатуры и гарнитуры Razer | 🧪 должно работать |
 | Клавиатуры AULA с ресивером 2.4G (F75, F87, AU75 и другие) | ✅ проверено на AU75 |
-| Клавиатуры Akko и MonsGeek с ресивером 2.4G (в том числе магнитные, например Akko 5075 V5 TMR) | 🧪 должно работать |
+| Клавиатуры Akko и MonsGeek с ресивером 2.4G (в том числе магнитные, например Akko 5075 V5 TMR) | ✅ проверено на MonsGeek |
+| Мыши на ресиверах RongYuan (например, AJAZZ AJ179 APEX) | 🧪 должно работать |
 | SteelSeries Arctis Nova 7 / 7P / 7X, Nova 5, Nova Pro Wireless, Arctis 7 / 7+ / 1 / 9 / Pro | 🧪 должно работать |
 | HyperX Cloud III S Wireless, Cloud Alpha Wireless, Cloud II Wireless, Cloud Flight | 🧪 должно работать |
 | Гарнитуры Corsair Void и родственные | 🧪 должно работать |

@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1
 | `ZornherProvider` | ZH870: команда 0x20 через MI_03; зарядка распознаётся по устойчивому скачку процента |
 | `DualSenseProvider`, `DualShock4Provider` | байт статуса во входном отчёте (по драйверу Linux hid-playstation) |
 | `XboxProvider` | Windows.Gaming.Input |
-| `CompxMouseProvider` | LAMZU TORN и семейство Atlantis (CompX 3554:F50D, F50F): отчёт 0x08 на 17 байт, команда 0x04 |
+| `CompxMouseProvider` | мыши CompX (ресиверы 3554, 373B): по коллекции FF02:0002 с отчётами 17 байт, отчёт 0x08, команда 0x04 |
 | `LamzuProvider` | LAMZU Maya X: feature-отчёт 65 байт, команда 0x83 на коллекции FFFF:0000 (как LAMZU Aurora) |
 | `AirPodsProvider` | Bluetooth-реклама Apple (Proximity Pairing, по OpenPods), только пока AirPods подключены |
 | `BluetoothProvider` | свойство Windows `DEVPKEY_Bluetooth_Battery`; общий модуль, уступает специализированным |

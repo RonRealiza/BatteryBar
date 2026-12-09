@@ -43,6 +43,7 @@ public static class L
     public static string SettingsTitle => T("BatteryBar — настройки", "BatteryBar — settings");
     public static string AppSubtitle => T("Заряд беспроводных устройств на панели задач Windows", "Battery levels of your wireless devices on the Windows taskbar");
     public static string DevicesHeader => T("Устройства", "Devices");
+    public static string GenericMouse => T("Мышь", "Mouse");
     public static string IconTip => T("Выбрать значок", "Choose an icon");
     public static string IconAuto => T("Автоматически", "Automatic");
     internal static string IconName(DeviceIcon icon) => icon switch

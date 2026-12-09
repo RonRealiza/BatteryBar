@@ -111,9 +111,10 @@ internal sealed class BluetoothProvider : IBatteryProvider
             }
 
             // Обычный Bluetooth: основной класс 2 — телефон, 4 — аудио/видео, 5 — периферия, 7 — носимое.
-            if (e.Properties.TryGetValue(CodMajorKey, out var mj) && mj is byte major)
+            // Windows отдаёт класс то байтом, то ushort (например, у Sony WH-CH710N) — число то же.
+            if (e.Properties.TryGetValue(CodMajorKey, out var mj) && Number(mj) is { } major)
             {
-                byte minor = e.Properties.TryGetValue(CodMinorKey, out var mn) && mn is byte m ? m : (byte)0;
+                int minor = e.Properties.TryGetValue(CodMinorKey, out var mn) ? Number(mn) ?? 0 : 0;
                 if (major == 2) return (DeviceKind.Other, DeviceIcon.Phone);
                 if (major == 4)
                 {
@@ -132,6 +133,16 @@ internal sealed class BluetoothProvider : IBatteryProvider
         }
         return (earbudsByName ? DeviceKind.Headset : DeviceKind.Other, earbudsByName ? DeviceIcon.Earbuds : null);
     }
+
+    private static int? Number(object? value) => value switch
+    {
+        byte b => b,
+        ushort u => u,
+        short s => s,
+        uint u => (int)u,
+        int i => i,
+        _ => null,
+    };
 
     private static T? Prop<T>(DeviceInformation info, string key) =>
         info.Properties.TryGetValue(key, out var value) && value is T t ? t : default;

@@ -49,7 +49,8 @@ internal sealed class BatteryMonitor : IDisposable
     }
 
     // Мыши Logitech, Razer и LAMZU и клавиатуры AULA засыпают, и ресивер их не видит — держим последнее значение, пока не ответят.
-    // Logitech по проводу (слот 0xFF) и LAMZU по кабелю (префикс lamzu-usb:) не засыпают: пропали — значит, кабель вынули.
+    // Logitech по проводу (слот 0xFF), LAMZU и мыши CompX по кабелю (lamzu-usb:, compx-usb:) не засыпают:
+    // пропали — значит, кабель вынули.
     private static bool IsSticky(string id) =>
         (id.StartsWith("logi:", StringComparison.Ordinal) && !id.EndsWith("|255", StringComparison.Ordinal))
         || id.StartsWith("razer:", StringComparison.Ordinal)

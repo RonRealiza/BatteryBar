@@ -106,11 +106,22 @@ internal sealed class AirPodsProvider : IBatteryProvider, IDisposable
     }
 
     /// <summary>Имя подключённых сейчас AirPods/Beats (из сопряжённых Bluetooth-устройств) или null.</summary>
+    /// <remarks>
+    /// Windows иногда отвечает на этот запрос десятки секунд (в одном отчёте — 38 с), и всё это время остальные
+    /// устройства не опрашивались. Ждём не дольше 3 секунд: не успела — считаем, что AirPods не подключены.
+    /// </remarks>
     private static string? ConnectedAppleAudio()
     {
-        var endpoints = DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
+        var query = DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
                 new[] { "System.Devices.Aep.IsConnected" }, DeviceInformationKind.AssociationEndpoint)
-            .AsTask().GetAwaiter().GetResult();
+            .AsTask();
+        if (!query.Wait(TimeSpan.FromSeconds(3)))
+        {
+            query.ContinueWith(t => _ = t.Exception, System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
+            Log.Write("airpods: Windows did not list Bluetooth devices in 3 s, skipped");
+            return null;
+        }
+        var endpoints = query.Result;
         return endpoints
             .Where(e => e.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var c) && c is true)
             .Select(e => e.Name)
