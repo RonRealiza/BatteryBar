@@ -25,12 +25,15 @@ internal sealed class HeadsetsProvider : IBatteryProvider
     private const int Hp = 0x03F0;
     private const int Kingston = 0x0951;
     private const int Corsair = 0x1B1C;
+    private const int Logitech = 0x046D;
 
     // У этих Nova 7 до обновления прошивки заряд не в процентах, а ступенями 0–4.
     private static readonly int[] Nova7Discrete = { 0x2202, 0x2206, 0x220A, 0x223A, 0x227A, 0x22A4 };
 
     private static readonly Model[] Models =
     {
+        new("Logitech G PRO X 2 LIGHTSPEED", Logitech, new[] { 0x0AF7 }, 3, 0xFFA0, ReadLogitechProX2),
+
         new("SteelSeries Arctis Nova 7", SteelSeries,
             new[] { 0x2202, 0x22A1, 0x227E, 0x2206, 0x2258, 0x229E, 0x22AD, 0x223A, 0x22A9, 0x227A, 0x22A4, 0x22A5, 0x220A, 0x22A7, 0x2298 },
             3, 0xFFC0, (s, d) =>
@@ -195,6 +198,22 @@ internal sealed class HeadsetsProvider : IBatteryProvider
             if (match(reply)) return reply;
         }
         return null;
+    }
+
+    private static (int Percent, ChargeState State)? ReadLogitechProX2(HidStream stream, HidDevice dev)
+    {
+        // Centurion: https://lkml.iu.edu/hypermail/linux/kernel/2609.1/10410.html
+        const int reportLength = 64;
+        const byte reportId = 0x51;
+        if (dev.GetMaxInputReportLength() != reportLength || dev.GetMaxOutputReportLength() != reportLength)
+            return null;
+
+        byte[] request = { reportId, 0x08, 0x00, 0x03, 0x1A, 0x00, 0x03, 0x00, 0x04, 0x0A };
+        var reply = Exchange(stream, request, reportLength,
+            r => r.Length >= 13 && r[0] == reportId && r[1] == 0x0B && r[8] == 0x04 && r[10] <= 100);
+        if (reply == null) return null;
+
+        return (reply[10], reply[12] == 0x02 ? ChargeState.Charging : ChargeState.Discharging);
     }
 
     private static int Map(int value, int min, int max) =>

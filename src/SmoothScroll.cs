@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 
 namespace BatteryBar;
 
@@ -82,12 +83,19 @@ internal static class SmoothScroll
 
         private bool InnerScrollable(DependencyObject source)
         {
-            for (var d = source; d != null && d != _viewer; d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+            for (var d = source; d != null && d != _viewer; d = GetParent(d))
             {
                 if (d is ScrollViewer inner && inner.ScrollableHeight > 0) return true;
                 if (d is TextBox { AcceptsReturn: true }) return true;
             }
             return false;
         }
+
+        private static DependencyObject? GetParent(DependencyObject source) => source switch
+        {
+            Visual or Visual3D => VisualTreeHelper.GetParent(source) ?? LogicalTreeHelper.GetParent(source),
+            ContentElement content => ContentOperations.GetParent(content) ?? LogicalTreeHelper.GetParent(content),
+            _ => LogicalTreeHelper.GetParent(source),
+        };
     }
 }
