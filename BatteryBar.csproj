@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <!-- РќСѓР¶РµРЅ С‚РѕР»СЊРєРѕ СЂР°РґРё UIAutomationClient (РїРѕРёСЃРє РєРЅРѕРїРѕРє РЅР° РїР°РЅРµР»Рё Р·Р°РґР°С‡). -->
     <UseWPF>true</UseWPF>
@@ -12,7 +12,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>BatteryBar</RootNamespace>
     <AssemblyName>BatteryBar</AssemblyName>
-    <Version>0.2.10</Version>
+    <Version>0.3.0</Version>
     <ApplicationIcon>assets\BatteryBar.ico</ApplicationIcon>
   </PropertyGroup>
 

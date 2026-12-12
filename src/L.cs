@@ -86,15 +86,17 @@ public static class L
     public static string LanguageAuto => T("Как в системе", "System default");
     public static string AppearanceHeader => T("Оформление", "Appearance");
     public static string PositionTitle => T("Место на панели задач", "Position on the taskbar");
-    public static string PositionHint => T("Если в выбранном месте не хватит места, блок встанет в другое", "If there is no room in the chosen place, the block moves to another");
+    public static string PositionHint => T("Если для блока нет места, заряд появится в трее", "If the block does not fit, battery levels appear in the tray");
     public static string PositionAfterWidgets => T("Справа от погоды", "Right of the weather");
     public static string OffsetFromWidgets => T("Отступ от погоды", "Space after the weather");
     public static string OffsetFromTray => T("Отступ от трея", "Space before the tray");
     public static string PositionCenterLeft => T("По центру слева (между погодой и «Пуском»)", "Centered on the left (between weather and Start)");
-    public static string PositionCenterRight => T("По центру справа (между приложениями и треем)", "Centered on the right (between apps and tray)");
+    public static string PositionCenterRight => TaskbarCompatibility.Classic
+        ? T("По центру свободного места", "Center of free space")
+        : T("По центру справа (между приложениями и треем)", "Centered on the right (between apps and tray)");
     public static string PositionBeforeStart => T("Слева от «Пуска»", "Left of Start");
-    public static string PositionAfterApps => T("Справа от приложений", "Right of the apps");
-    public static string PositionBeforeTray => T("Слева от трея", "Left of the tray");
+    public static string PositionAfterApps => T("После приложений", "After apps");
+    public static string PositionBeforeTray => T("Перед треем", "Before the tray");
     public static string ChargeTitle => T("Как показывать заряд", "Battery display");
     public static string ChargeHint => T("Батарейка во время зарядки «наполняется», при 20% и ниже — красная", "The battery fills up while charging and turns red at 20% and below");
     public static string ChargePercent => T("Проценты", "Percentage");
@@ -128,7 +130,7 @@ public static class L
         $"GitHub временно ограничил проверки с этого адреса — попробуйте через {minutes} мин",
         $"GitHub is temporarily limiting checks from this address — try again in {minutes} min");
     public static string UpdateNoChecksum => T("нет контрольной суммы файла — скачайте обновление со страницы релиза", "the file has no checksum — download the update from the release page");
-    public static string UpdateWindowsRequired => T("для установки нужна Windows 10 сборки 19041 или новее", "installation requires Windows 10 build 19041 or newer");
+    public static string UpdateWindowsRequired => T("для установки нужна Windows 10 сборки 17763 или новее", "installation requires Windows 10 build 17763 or newer");
     public static string UpdateNoFile => T("в релизе нет файла для этой версии программы", "the release has no file for this edition");
     public static string UpdateBadChecksum => T("скачанный файл повреждён (не совпала контрольная сумма)", "the downloaded file is corrupted (checksum mismatch)");
     public static string UpdateCheckButton => T("Проверить", "Check");

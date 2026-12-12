@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using BatteryBar;
 using BatteryBar.Providers;
 using static BatteryBar.Providers.ReceiverProvider;
@@ -38,4 +39,18 @@ Check(shark.Accept(frame) == null && shark.Accept(frame)?.Percent == 61, "#31");
 Check(shark.Accept([3, 0x55, 0x40, 1, 61]) == null && shark.Accept(frame) == null, "other Xenta");
 Check(shark.Accept([]) == null && shark.Accept(frame) == null, "V6 reset");
 Check(ParseNano([], 7) == null && ParseAjazz([]) == null && ParseV9([]) == null, "short reports");
+var bar = new Rectangle(0, 1040, 1920, 40);
+var list = new Rectangle(250, 1040, 1400, 40);
+Check(TaskbarCompatibility.FreeSpace(bar, list, [new(400, 1040, 50, 40), new(250, 1040, 50, 40)], 96)
+    == (458, 1642), "horizontal, unordered buttons");
+Check(TaskbarCompatibility.FreeSpace(bar, list, [], 96) == null, "Explorer starting");
+Check(TaskbarCompatibility.FreeSpace(bar, list, [new(1600, 1040, 48, 40)], 96) == null, "full taskbar");
+Check(TaskbarCompatibility.FreeSpace(new(-1920, 0, 60, 1080), new(-1920, 100, 60, 850),
+    [new(-1920, 180, 60, 60)], 144) == (252, 938), "vertical secondary, 150%");
+Check(TaskbarCompatibility.FreeSpace(new(-1600, 0, 1600, 60), new(-1400, 0, 1100, 60),
+    [new(-1400, 0, 100, 60), new(0, 0, 40, 60)], 192) == (-1284, -316), "left monitor, 200%");
+Check(TaskbarCompatibility.NeedsTray(false, true, false), "fallback");
+Check(!TaskbarCompatibility.NeedsTray(false, true, true), "taskbar recovered");
+Check(TaskbarCompatibility.NeedsTray(true, true, true), "both");
+Check(TaskbarCompatibility.NeedsTray(true, false, false), "tray only");
 Console.WriteLine($"{count} checks passed");

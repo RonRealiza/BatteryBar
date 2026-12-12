@@ -7,7 +7,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $env:LOCALAPPDATA 'Programs\BatteryBar'
 $staging = Join-Path $env:TEMP 'bbpublish'
 
-dotnet publish (Join-Path $root 'BatteryBar.csproj') -c Release -r win-x64 --self-contained false -o $staging -nologo -v q
+dotnet publish (Join-Path $root 'BatteryBar.csproj') -c Release -r win-x64 --self-contained true -o $staging -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Сборка не удалась" }
 
 $wasRunning = [bool](Get-Process BatteryBar -ErrorAction SilentlyContinue)

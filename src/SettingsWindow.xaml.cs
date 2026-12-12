@@ -71,6 +71,16 @@ internal partial class SettingsWindow : Window
         ChargeCombo.SelectedIndex = (int)host.Settings.Charge;
         ScaleSlider.Value = host.Settings.IconScale;
         ScaleValue.Text = $"{host.Settings.IconScale}%";
+        if (TaskbarCompatibility.Classic)
+        {
+            // Preserve enum indices for saved settings. Classic Explorer has one gap.
+            for (int i = 0; i < (int)TaskbarPosition.AfterApps; i++)
+            {
+                var item = (ComboBoxItem)PositionCombo.Items[i];
+                item.Visibility = Visibility.Collapsed;
+                item.IsEnabled = false;
+            }
+        }
         PositionCombo.SelectedIndex = (int)host.Settings.Position;
         UpdateOffsetRow();
         LanguageCombo.SelectedIndex = (int)host.Settings.Language;

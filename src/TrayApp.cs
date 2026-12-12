@@ -164,7 +164,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     {
         while (!_stopped)
         {
-            IReadOnlyList<TaskbarLayout> layouts = _layouts;
+            IReadOnlyList<TaskbarLayout> layouts = Array.Empty<TaskbarLayout>();
             try
             {
                 layouts = TaskbarLocator.LocateAll();
@@ -244,15 +244,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
 
     private void Redraw()
     {
-        try
-        {
-            _deviceTray.Update(_settings.ShowInTray ? _devices : Array.Empty<DeviceBattery>());
-        }
-        catch (Exception ex)
-        {
-            Log.Error("tray icons", ex);
-        }
-
+        bool rendered = false;
         var shown = _settings.ShowOnTaskbar ? _settings.Filter(_layouts) : new List<TaskbarLayout>();
         var wanted = shown.Select(l => l.Handle).ToHashSet();
 
@@ -276,12 +268,19 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
                 }
                 overlay.Render(_devices, layout.Place(_settings.Position, _settings.EdgeOffset),
                     new OverlayStyle(_settings.Separator, _settings.Charge, _settings.IconScale / 100f));
+                rendered |= overlay.IsPresented;
             }
             catch (Exception ex)
             {
                 Log.Error("render", ex);
             }
         }
+        try
+        {
+            bool tray = TaskbarCompatibility.NeedsTray(_settings.ShowInTray, _settings.ShowOnTaskbar, rendered);
+            _deviceTray.Update(tray ? _devices : Array.Empty<DeviceBattery>());
+        }
+        catch (Exception ex) { Log.Error("tray icons", ex); }
     }
 
     /// <summary>Открыть окно настроек, как только запустится цикл сообщений.</summary>

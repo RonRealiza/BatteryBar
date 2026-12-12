@@ -4,10 +4,10 @@
 
 ## Сборка и запуск
 
-Нужен [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+Нужен [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```bash
-dotnet run
+dotnet run --project BatteryBar.csproj
 ```
 
 Собрать Release и обновить установленную копию в `%LOCALAPPDATA%\Programs\BatteryBar` (на неё указывает автозапуск; запущенное приложение перезапустится):
@@ -20,13 +20,13 @@ powershell -ExecutionPolicy Bypass -File tools\publish.ps1
 
 ### Релиз
 
-Версия берётся из `<Version>` в `BatteryBar.csproj`. Собрать установщик и портативную версию в папку `dist` (нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
+Версия берётся из `<Version>` в `BatteryBar.csproj`. Собрать установщик и портативную версию в папку `dist/<версия>` (нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`):
 
 ```bash
 powershell -ExecutionPolicy Bypass -File tools\release.ps1
 ```
 
-К релизу на GitHub прикладываются все три файла из `dist`: установщик, портативный архив и `SHA256SUMS.txt`. По файлу с суммами программа сверяет обновление, когда API GitHub исчерпало лимит запросов; без него в этом случае обновление не установится.
+К релизу на GitHub прикладываются все три файла из `dist/<версия>`: установщик, портативный архив и `SHA256SUMS.txt`. По файлу с суммами программа сверяет обновление, когда API GitHub исчерпало лимит запросов; без него в этом случае обновление не установится.
 
 Сценарий установщика — `installer\BatteryBar.iss` (сохранять в UTF-8 с BOM, иначе русские строки испортятся). Портативный режим включается файлом-меткой `portable` рядом с exe: тогда настройки и журнал пишутся в папку `data` рядом с программой.
 
@@ -51,7 +51,7 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1
 | `src/OverlayWindow.cs` | прозрачное дочернее окно панели задач (`UpdateLayeredWindow`), не перехватывает мышь и фокус |
 | `src/DeviceTrayIcons.cs` | иконки устройств в трее с постоянными uID |
 | `src/TrayMenu.cs` | меню трея (WPF ContextMenu с темой Fluent) |
-| `src/SettingsWindow.xaml`, `src/ReportWindow.xaml` | окна настроек и отчёта (WPF, тема Fluent .NET 9) |
+| `src/SettingsWindow.xaml`, `src/ReportWindow.xaml` | окна настроек и отчёта (WPF, тема Fluent .NET 10) |
 | `src/DeviceReport.cs` | сбор обезличенного отчёта и ссылка на заявку GitHub |
 | `src/L.cs` | строки интерфейса на русском и английском |
 | `src/Providers/*` | по модулю на семейство устройств |
@@ -84,3 +84,14 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1
 2. Если у производителя есть программа, показывающая заряд, — послушайте ответы на служебных интерфейсах (входные отчёты приходят всем, кто читает канал) или запишите трафик через Wireshark + USBPcap.
 3. Добавьте модель в подходящий модуль, например строку в таблицу `Models` в `src/Providers/HeadsetsProvider.cs`, или новый модуль, реализующий `IBatteryProvider`, и зарегистрируйте его в `TrayApp`.
 4. Проверьте на устройстве: заряд, зарядку, выключение и сон.
+
+
+## Проверки совместимости
+
+Команда `dotnet run --project tests/ReceiverChecks.csproj -c Release` проверяет ответы приёмников, свободное место на панели и переключение между панелью и треем.
+
+Перед стабильным выпуском 0.3.0 проверьте установщик и Portable на чистых Windows 10 LTSC 2019, Windows 10 22H2 и Windows 11 без установленного Desktop Runtime. Проверьте обновление с 0.2.10 с сохранением настроек. Сравните показания одного устройства в блоке и трее.
+
+- Windows 10. Проверьте горизонтальную и вертикальную панель, поиск, закреплённые приложения, дополнительный монитор и масштаб 100–200 %. Блок должен находиться между приложениями и областью уведомлений.
+- Windows 11. Проверьте выравнивание кнопок слева и по центру, виджеты и второй монитор.
+- Обе системы. Заполните панель окнами, затем освободите место. Проверьте временные значки в трее и возврат блока. Повторите после перезапуска Проводника, проверьте автоскрытие и режимы отображения.

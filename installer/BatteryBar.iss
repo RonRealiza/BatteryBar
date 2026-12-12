@@ -29,7 +29,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19041
+MinVersion=10.0.17763
 ShowLanguageDialog=no
 CloseApplications=no
 
@@ -40,15 +40,16 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ru.AutostartTask=Запускать BatteryBar вместе с Windows
 en.AutostartTask=Start BatteryBar with Windows
-ru.DotNetMissing=Для работы BatteryBar нужен .NET 9 Desktop Runtime (бесплатно, от Microsoft).%n%nОткрыть страницу загрузки? Установку BatteryBar можно продолжить и поставить .NET позже.
-en.DotNetMissing=BatteryBar needs the .NET 9 Desktop Runtime (free, from Microsoft).%n%nOpen the download page? You can continue installing BatteryBar and install .NET later.
 
 [Tasks]
 Name: "autostart"; Description: "{cm:AutostartTask}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifndef AppSource
+  #define AppSource "..\dist\app"
+#endif
+Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
@@ -67,25 +68,6 @@ Filename: "{app}\BatteryBar.exe"; Flags: nowait; Check: WizardSilent
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM BatteryBar.exe /F"; Flags: runhidden; RunOnceId: "StopBatteryBar"
 
 [Code]
-function DotNetDesktopInstalled: Boolean;
-var
-  R: TFindRec;
-begin
-  Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\9.*'), R);
-  if Result then
-    FindClose(R);
-end;
-
-function InitializeSetup: Boolean;
-var
-  Code: Integer;
-begin
-  Result := True;
-  if not DotNetDesktopInstalled then
-    if SuppressibleMsgBox(CustomMessage('DotNetMissing'), mbConfirmation, MB_YESNO, IDNO) = IDYES then
-      ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/9.0', '', '', SW_SHOWNORMAL, ewNoWait, Code);
-end;
-
 // Запущенный BatteryBar держит файлы — закрываем его перед копированием (это значок в трее, окна у него нет).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var

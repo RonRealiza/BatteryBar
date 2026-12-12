@@ -28,6 +28,7 @@ internal sealed class OverlayWindow : Form
     private static readonly string TextFontName = PickFont("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI");
 
     private bool _visibleOnScreen;
+    public bool IsPresented => _visibleOnScreen && !IsDetached && !IsOrphaned;
     private IntPtr _parent;
 
     public OverlayWindow()
@@ -125,8 +126,9 @@ internal sealed class OverlayWindow : Form
 
     public void Render(IReadOnlyList<DeviceBattery> devices, TaskbarLayout? layout, OverlayStyle style)
     {
-        if (layout == null || layout.SlotEnd - layout.SlotStart < 20)
+        if (layout == null || layout.SlotEnd - layout.SlotStart < 60 * layout.Dpi / 96)
         {
+            _chargeTimer.Stop();
             _slots.Clear();
             _frames.Stop();
             SetHidden();
@@ -215,6 +217,14 @@ internal sealed class OverlayWindow : Form
 
         // Не влезают все — показываем сколько поместится и метку «+N» с числом оставшихся.
         int count = Fit(avail);
+        if (count < measured.Count && moreLen > avail)
+        {
+            _slots.Clear();
+            _frames.Stop();
+            _chargeTimer.Stop();
+            SetHidden();
+            return;
+        }
         int hidden = 0;
         if (count < measured.Count)
         {
@@ -867,8 +877,12 @@ internal sealed class OverlayWindow : Form
     private void Present(Bitmap bmp, int x, int y, IntPtr taskbar)
     {
         AttachTo(taskbar);
-        Native.SetWindowPos(Handle, Native.HWND_TOP, x, y, bmp.Width, bmp.Height,
-            Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+        if (IsDetached || IsOrphaned || !Native.SetWindowPos(Handle, Native.HWND_TOP, x, y, bmp.Width, bmp.Height,
+            Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER))
+        {
+            SetHidden();
+            return;
+        }
 
         IntPtr screenDc = Native.GetDC(IntPtr.Zero);
         IntPtr memDc = Native.CreateCompatibleDC(screenDc);
@@ -885,7 +899,11 @@ internal sealed class OverlayWindow : Form
                 AlphaFormat = Native.AC_SRC_ALPHA,
             };
             if (!Native.UpdateLayeredWindow(Handle, screenDc, IntPtr.Zero, ref size, memDc, ref src, 0, ref blend, Native.ULW_ALPHA))
+            {
                 Log.Write($"UpdateLayeredWindow failed: {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}");
+                SetHidden();
+                return;
+            }
         }
         finally
         {

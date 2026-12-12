@@ -98,6 +98,8 @@ internal static class TaskbarLocator
         int dpi = (int)Native.GetDpiForWindow(taskbar);
         if (dpi <= 0) dpi = 96;
         int margin = 8 * dpi / 96;
+        if (TaskbarCompatibility.Classic)
+            return LocateClassic(taskbar, monitor, isPrimary, tb, vertical, dpi, light);
 
         Rectangle? widgets = null, start = null;
         var buttons = new List<(string Id, string Class, Rectangle Bounds)>();
@@ -168,14 +170,33 @@ internal static class TaskbarLocator
         return new TaskbarLayout(taskbar, monitor, isPrimary, tb, vertical, dpi, leftZone, rightZone, light);
     }
 
-    private static Rectangle? FindBounds(AutomationElement root, string automationId)
+    private static TaskbarLayout? LocateClassic(IntPtr bar, string monitor, bool primary,
+        Rectangle bounds, bool vertical, int dpi, bool light)
     {
-        var el = root.FindFirst(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.AutomationIdProperty, automationId));
-        if (el == null) return null;
-        var b = el.Current.BoundingRectangle;
-        if (b.IsEmpty || b.Width < 1 || b.Height < 1) return null;
-        return Rectangle.FromLTRB((int)b.Left, (int)b.Top, (int)b.Right, (int)b.Bottom);
+        try
+        {
+            var root = AutomationElement.FromHandle(bar);
+            var list = root.FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ClassNameProperty, "MSTaskListWClass"));
+            if (list == null) return null;
+            static Rectangle Rect(AutomationElement element)
+            {
+                var b = element.Current.BoundingRectangle;
+                return b.IsEmpty ? Rectangle.Empty : Rectangle.FromLTRB(
+                    (int)Math.Floor(b.Left), (int)Math.Floor(b.Top),
+                    (int)Math.Ceiling(b.Right), (int)Math.Ceiling(b.Bottom));
+            }
+            var items = list.FindAll(TreeScope.Descendants, new OrCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem)));
+            var zone = TaskbarCompatibility.FreeSpace(bounds, Rect(list),
+                items.Cast<AutomationElement>().Select(Rect), dpi);
+            return zone is { } free
+                ? new TaskbarLayout(bar, monitor, primary, bounds, vertical, dpi, free, free, light)
+                : null;
+        }
+        catch (ElementNotAvailableException) { return null; }
     }
 
     public static bool IsLightTheme()

@@ -5,7 +5,7 @@
 <h1 align="center">BatteryBar</h1>
 
 <p align="center">
-  Battery levels of your wireless mouse, keyboard, headset and gamepads — right on the Windows 11 taskbar.
+  Battery levels of your wireless mouse, keyboard, headset and gamepads on the Windows 10 and 11 taskbar.
 </p>
 
 <p align="center">
@@ -87,11 +87,11 @@ Download the latest version from [Releases](../../releases/latest) — pick one:
 - **`BatteryBar-…-Setup.exe` — installer.** Installs for the current user (no admin rights needed), adds a Start menu shortcut and, optionally, starts with Windows. Uninstall it as usual in **Settings → Apps**.
 - **`BatteryBar-…-Portable.zip` — portable.** Unpack anywhere, even to a USB stick, and run `BatteryBar.exe`. Settings are kept next to the program in the `data` folder.
 
-Both need the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0) (free, from Microsoft). If it is missing, the installer offers to open the download page, and the portable version asks for it on first launch.
+Starting with 0.3.0, both packages include .NET 10. Version 0.2.10 still requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0).
 
 Click the BatteryBar tray icon to open the settings. You can hide the icon — then launching BatteryBar again (for example, from the Start menu) opens the settings.
 
-**Requirements:** Windows 11. On Windows 10 the tray icons should work, but the taskbar block is not supported yet.
+**Test build 0.3.0** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
 
 ### Tray icons are hidden?
 

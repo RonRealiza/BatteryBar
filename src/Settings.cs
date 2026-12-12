@@ -51,7 +51,19 @@ internal sealed class Settings
     /// <summary>Размер значков и текста на панели задач, в процентах от обычного (80–150).</summary>
     public int IconScale { get; set; } = 100;
 
-    public TaskbarPosition Position { get; set; } = TaskbarPosition.AfterWidgets;
+    private TaskbarPosition _position = TaskbarCompatibility.Classic
+        ? TaskbarPosition.BeforeTray : TaskbarPosition.AfterWidgets;
+    public TaskbarPosition Position
+    {
+        get => _position;
+        set => _position = TaskbarCompatibility.Classic ? value switch
+        {
+            TaskbarPosition.AfterWidgets => TaskbarPosition.AfterApps,
+            TaskbarPosition.CenterLeft => TaskbarPosition.CenterRight,
+            TaskbarPosition.BeforeStart => TaskbarPosition.BeforeTray,
+            _ => value
+        } : value;
+    }
 
     /// <summary>Дополнительный отступ (пиксели при 100% масштабе) от погоды — для положения «справа от погоды».</summary>
     public int OffsetFromWidgets { get; set; }
