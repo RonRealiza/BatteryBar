@@ -100,6 +100,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new HeadsetsProvider(),
             new ZornherProvider(),
             new AulaProvider(),
+            new ReceiverProvider(),
+            new AttackSharkProvider(),
             new AkkoProvider(),
             new CompxMouseProvider(),
             new LamzuProvider(),

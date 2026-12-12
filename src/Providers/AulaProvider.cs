@@ -52,18 +52,7 @@ internal sealed class AulaProvider : IBatteryProvider
                     // Нет ответа — клавиатура спит или выключена; BatteryMonitor покажет последнее значение.
                     if (r == null) continue;
 
-                    int level = r[5];
-                    if (r[6] == StateCable)
-                    {
-                        int? shown = level is >= 1 and <= 100 ? level : _lastLevel;
-                        result.Add(new DeviceBattery("aula:keyboard", "AULA", DeviceKind.Keyboard, shown,
-                            shown >= 100 ? ChargeState.Full : ChargeState.Charging));
-                    }
-                    else if (r[6] == StateBattery && level is >= 1 and <= 100)
-                    {
-                        _lastLevel = level;
-                        result.Add(new DeviceBattery("aula:keyboard", "AULA", DeviceKind.Keyboard, level, ChargeState.Discharging));
-                    }
+                    if (Parse(r) is { } battery) result.Add(battery);
                     break; // у ресивера одна клавиатура, а коллекций 0xFF02 бывает несколько
                 }
             }
@@ -87,6 +76,23 @@ internal sealed class AulaProvider : IBatteryProvider
         {
             return false;
         }
+    }
+
+    internal DeviceBattery? Parse(ReadOnlySpan<byte> r)
+    {
+        // Request has verified the command, length and checksum.
+        int? level = r[5] is >= 1 and <= 100 ? r[5] : null;
+        if (r[6] == StateCable)
+        {
+            int? shown = level ?? _lastLevel;
+            return new("aula:keyboard", "AULA", DeviceKind.Keyboard, shown,
+                shown >= 100 ? ChargeState.Full : ChargeState.Charging);
+        }
+        // #33: firmware also returns 0x11. Only the percentage is known.
+        if (level == null || r[6] is not (StateBattery or 0x11)) return null;
+        _lastLevel = level;
+        return new("aula:keyboard", "AULA", DeviceKind.Keyboard, level,
+            r[6] == StateBattery ? ChargeState.Discharging : ChargeState.Unknown);
     }
 
     private static byte[]? Request(HidStream stream)

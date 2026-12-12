@@ -57,6 +57,13 @@ internal sealed class Updater
         try
         {
             var info = await Task.Run(FetchLatestOrWebAsync);
+            if (info.Version > Current && !Log.IsPortable && !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            {
+                Available = null;
+                Error = L.UpdateWindowsRequired;
+                Set(UpdateState.Failed);
+                return;
+            }
             Available = info.Version > Current ? info : null;
             Log.Write($"update: current {Current}, latest {info.Version}");
             Set(Available != null ? UpdateState.Available : UpdateState.UpToDate);

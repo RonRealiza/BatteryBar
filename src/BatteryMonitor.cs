@@ -56,6 +56,8 @@ internal sealed class BatteryMonitor : IDisposable
         || id.StartsWith("razer:", StringComparison.Ordinal)
         || id.StartsWith("lamzu:", StringComparison.Ordinal) // не lamzu-usb:
         || id.StartsWith("aula:", StringComparison.Ordinal)
+        || id.StartsWith("nk:", StringComparison.Ordinal)
+        || id.StartsWith("ajazz:", StringComparison.Ordinal)
         || id.StartsWith("akko:", StringComparison.Ordinal)
         || id.StartsWith("compx:", StringComparison.Ordinal);
 
@@ -135,6 +137,11 @@ internal sealed class BatteryMonitor : IDisposable
             Updated?.Invoke(shown);
 
             _wake.WaitOne(Tick);
+        }
+        foreach (var provider in _providers.OfType<IDisposable>())
+        {
+            try { provider.Dispose(); }
+            catch (Exception ex) { Log.Error("provider shutdown", ex); }
         }
     }
 
