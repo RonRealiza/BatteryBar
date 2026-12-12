@@ -118,6 +118,9 @@ public static class L
     public static string UpdatesAuto => T("Проверять обновления автоматически", "Check for updates automatically");
     public static string UpdateCurrent(Version v) => T($"Версия {v}", $"Version {v}");
     public static string UpdateChecking => T("Проверяем обновления…", "Checking for updates…");
+    public static string UpdateUnsupportedWindows(int currentBuild, int requiredBuild) => T(
+        $"Для обновления BatteryBar нужна Windows 10 версии 2004 или новее (сборка {requiredBuild} и выше). У вас сборка {currentBuild}.",
+        $"To update BatteryBar, you need Windows 10 version 2004 or later (build {requiredBuild} or higher). You have build {currentBuild}.");
     public static string UpdateUpToDate(Version v) => T($"Установлена последняя версия ({v})", $"You have the latest version ({v})");
     public static string UpdateAvailable(Version v) => T($"Доступна версия {v}", $"Version {v} is available");
     public static string UpdateDownloading(int p) => T($"Загрузка обновления… {p}%", $"Downloading the update… {p}%");

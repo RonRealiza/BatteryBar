@@ -116,6 +116,7 @@ internal partial class SettingsWindow : Window
             UpdateState.Checking => L.UpdateChecking,
             UpdateState.UpToDate => L.UpdateUpToDate(Updater.Current),
             UpdateState.Available => L.UpdateAvailable(latest!),
+            UpdateState.UnsupportedWindows => L.UpdateUnsupportedWindows(Environment.OSVersion.Version.Build, Updater.MinimumSetupWindowsBuild),
             UpdateState.Downloading => L.UpdateDownloading(u.Progress),
             UpdateState.Installing => L.UpdateInstalling,
             UpdateState.Failed => L.UpdateFailed(u.Error ?? "?"),

@@ -91,7 +91,7 @@ Both need the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dot
 
 Click the BatteryBar tray icon to open the settings. You can hide the icon — then launching BatteryBar again (for example, from the Start menu) opens the settings.
 
-**Requirements:** Windows 11. On Windows 10 the tray icons should work, but the taskbar block is not supported yet.
+**Requirements:** Windows 11. On Windows 10 the tray icons should work, but the taskbar block is not supported yet. The installer requires Windows 10 version 2004 (build 19041) or later.
 
 ### Tray icons are hidden?
 

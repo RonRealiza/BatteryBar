@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace BatteryBar;
 
-internal enum UpdateState { Idle, Checking, UpToDate, Available, Downloading, Installing, Failed }
+internal enum UpdateState { Idle, Checking, UpToDate, Available, UnsupportedWindows, Downloading, Installing, Failed }
 
 /// <summary>Последний релиз на GitHub и его файлы (с контрольными суммами SHA-256, если GitHub их отдал).</summary>
 internal sealed record UpdateInfo(Version Version, string PageUrl, string? SetupUrl, string? SetupSha256, string? PortableUrl, string? PortableSha256);
@@ -31,6 +31,11 @@ internal sealed class Updater
     private const string LatestReleaseApi = "https://api.github.com/repos/RonRealiza/BatteryBar/releases/latest";
     private const string LatestReleasePage = DeviceReport.RepoUrl + "/releases/latest";
     private const string SumsFile = "SHA256SUMS.txt";
+    // Держать в соответствии с MinVersion в installer/BatteryBar.iss.
+    internal const int MinimumSetupWindowsBuild = 19041;
+
+    internal static bool CanInstallUpdate(bool portable, int windowsBuild) =>
+        portable || windowsBuild >= MinimumSetupWindowsBuild;
 
     /// <summary>Версия запущенной программы (без номера сборки). Объявлена до Http: её использует User-Agent.</summary>
     public static Version Current { get; } = Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0));
@@ -57,9 +62,24 @@ internal sealed class Updater
         try
         {
             var info = await Task.Run(FetchLatestOrWebAsync);
-            Available = info.Version > Current ? info : null;
+            Available = null;
             Log.Write($"update: current {Current}, latest {info.Version}");
-            Set(Available != null ? UpdateState.Available : UpdateState.UpToDate);
+            if (info.Version <= Current)
+            {
+                Set(UpdateState.UpToDate);
+                return;
+            }
+
+            int windowsBuild = Environment.OSVersion.Version.Build;
+            if (!CanInstallUpdate(Log.IsPortable, windowsBuild))
+            {
+                Log.Write($"update: setup requires Windows build {MinimumSetupWindowsBuild}; current build {windowsBuild}");
+                Set(UpdateState.UnsupportedWindows);
+                return;
+            }
+
+            Available = info;
+            Set(UpdateState.Available);
         }
         catch (RateLimitException ex)
         {
