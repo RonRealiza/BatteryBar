@@ -31,11 +31,12 @@ internal sealed class LogitechProvider : IBatteryProvider
     private readonly Dictionary<string, SlotScan> _scans = new();
     private readonly HashSet<string> _unnamed = new();
 
-    // Scan all six slots on discovery. Keep querying live devices every tick,
-    // and rotate two empty slots per tick instead of waiting for six timeouts.
+    // Keep previously occupied slots responsive after sleep or power-off.
+    // Rotate only slots that have never answered on this receiver.
     internal sealed class SlotScan
     {
         private readonly byte[] _misses = new byte[7];
+        private readonly bool[] _known = new bool[7];
         private int _pair = -1;
 
         internal IEnumerable<byte> Next()
@@ -43,16 +44,21 @@ internal sealed class LogitechProvider : IBatteryProvider
             int pair = _pair;
             _pair = (_pair + 1) % 3;
             for (byte i = 1; i <= 6; i++)
-                if (_misses[i] < 2 || (i - 1) / 2 == pair) yield return i;
+                if (_known[i] || _misses[i] < 2 || (i - 1) / 2 == pair) yield return i;
         }
 
-        internal void Record(byte slot, bool online) =>
-            _misses[slot] = online ? (byte)0 : (byte)Math.Min(2, _misses[slot] + 1);
+        internal void Record(byte slot, bool online)
+        {
+            if (online) _known[slot] = true;
+            else if (_misses[slot] < 2) _misses[slot]++;
+        }
+
+        internal void Rescan() => Array.Clear(_misses);
     }
 
     public void RefreshNow()
     {
-        _scans.Clear();
+        foreach (var scan in _scans.Values) scan.Rescan();
         _battery.Clear();
         _info.Clear();
         _unnamed.Clear();

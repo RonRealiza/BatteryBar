@@ -176,6 +176,18 @@ scan.Record(2, true);
 Check(scan.Next().Contains((byte)2), "reconnected slot");
 scan.Record(2, false);
 Check(scan.Next().Contains((byte)2), "single missed reply still active");
+for (int tick = 0; tick < 9; tick++)
+{
+    scan.Record(2, false);
+    Check(scan.Next().Contains((byte)2), "previously occupied slot checked during sleep");
+}
+scan.Rescan();
+Check(scan.Next().Count() == 6, "manual refresh checks every slot");
+for (int tick = 0; tick < 3; tick++)
+{
+    foreach (byte slot in scan.Next()) scan.Record(slot, false);
+}
+Check(Enumerable.Range(0, 3).All(_ => scan.Next().Contains((byte)2)), "refresh preserves previously occupied slots");
 Check(ConnectionPairs.Covered(0x3554, 0xF58A, [(0x3554, 0xF58C)]), "matching CompX cable");
 Check(!ConnectionPairs.Covered(0x3554, 0xF53C, [(0x3554, 0xF58C)]), "unrelated mouse #44");
 Check(!ConnectionPairs.Covered(0x373B, 0xF58A, [(0x3554, 0xF58C)]), "different vendor");
