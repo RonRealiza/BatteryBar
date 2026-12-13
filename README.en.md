@@ -95,7 +95,7 @@ Both the installer and the portable package include .NET 10 LTS. No separate run
 
 Click the BatteryBar tray icon to open the settings. You can hide the icon — then launching BatteryBar again (for example, from the Start menu) opens the settings.
 
-**BatteryBar 0.4.0** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
+**BatteryBar 0.4.1** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
 
 ### Tray icons are hidden?
 
