@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="HidSharp" Version="2.1.0" />
     <Compile Include="../src/DeviceBattery.cs;../src/Log.cs" />
+    <Compile Include="../src/ReportSnapshot.cs" />
+    <Compile Include="../src/ConnectionPairs.cs;../src/StateCheckpoint.cs;../src/Providers/LogitechProvider.cs" />
     <Compile Include="../src/TaskbarCompatibility.cs" />
     <Compile Include="../src/Providers/ReceiverLink.cs" />
     <Compile Include="../src/Providers/Profile.cs;../src/Providers/FamilyProvider.cs;../src/Providers/BatteryReports.cs" />

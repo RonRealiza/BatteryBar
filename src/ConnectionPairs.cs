@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+
+namespace BatteryBar;
+
+// Keep existing IDs for custom names, ordering and icons. Only match documented
+// transport pairs. A generic product string such as "Mouse" is not an identity.
+internal static class ConnectionPairs
+{
+    private static readonly Dictionary<int, int> Compx = new()
+    {
+        [0xF50D] = 0xF50F, [0xF58A] = 0xF58C, [0xF58E] = 0xF58F,
+        [0xF503] = 0xF502, [0xFB3E] = 0xFB3D, [0xF524] = 0xF526, [0xF5F7] = 0xF5F6
+    };
+
+    internal static bool IsCable(int product) => Compx.ContainsValue(product);
+
+    internal static bool Covered(int vendor, int receiver, HashSet<(int, int)> cables) =>
+        Compx.TryGetValue(receiver, out int cable) && cables.Contains((vendor, cable));
+
+    internal static string CompxId(int vid, int pid)
+    {
+        string prefix = IsCable(pid) ? "compx-usb" : "compx";
+        if (vid == 0x3554 && pid is 0xF50D or 0xF50F) return $"{prefix}:lamzu";
+        return $"{prefix}:{vid:X4}:{pid:X4}";
+    }
+
+    private static readonly Dictionary<string, string> RadioToCable = BuildPairs();
+    private static Dictionary<string, string> BuildPairs()
+    {
+        var result = new Dictionary<string, string>
+        {
+            ["lamzu:373E:001D"] = "lamzu-usb:373E:001C",
+            ["lamzu:373E:001E"] = "lamzu-usb:373E:001C"
+        };
+        foreach (int vendor in new[] { 0x3554, 0x373B })
+            foreach (var (radio, cable) in Compx)
+                result.Add(CompxId(vendor, radio), CompxId(vendor, cable));
+        return result;
+    }
+
+    internal static bool CanHaveWirelessCopy(string id) =>
+        id.StartsWith("compx-usb:", StringComparison.Ordinal) ||
+        id.StartsWith("lamzu-usb:", StringComparison.Ordinal) ||
+        (id.StartsWith("logi:", StringComparison.Ordinal) && id.EndsWith("|255", StringComparison.Ordinal));
+
+    internal static bool SameDevice(DeviceBattery a, DeviceBattery b)
+    {
+        if (a.Id == b.Id || a.Kind != b.Kind) return false;
+        if (RadioToCable.GetValueOrDefault(a.Id) == b.Id ||
+            RadioToCable.GetValueOrDefault(b.Id) == a.Id) return true;
+        if (a.Id.StartsWith("compx", StringComparison.Ordinal) || b.Id.StartsWith("compx", StringComparison.Ordinal))
+            return false;
+        if (a.Id.StartsWith("logi:", StringComparison.Ordinal) && b.Id.StartsWith("logi:", StringComparison.Ordinal))
+            return CanHaveWirelessCopy(a.Id) != CanHaveWirelessCopy(b.Id) &&
+                a.Name != "Logitech" && a.Name == b.Name;
+        return a.Name == b.Name;
+    }
+}

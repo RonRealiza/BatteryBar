@@ -24,6 +24,9 @@ internal interface IBatteryProvider
     /// <summary>Как часто опрашивать. Чем чаще, тем быстрее иконка реагирует на подключение и отключение.</summary>
     TimeSpan PollInterval => TimeSpan.FromSeconds(5);
 
+    // A user-requested refresh bypasses normal discovery and battery caches.
+    void RefreshNow() { }
+
     /// <summary>Опрашивает устройства. Вызывается из фонового потока.</summary>
     IEnumerable<DeviceBattery> Poll();
 

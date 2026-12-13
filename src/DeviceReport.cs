@@ -44,7 +44,7 @@ internal static class DeviceReport
         return list.OrderBy(c => c.BluetoothName != null).ThenBy(c => c.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    public static string Build(IReadOnlyList<ReportCandidate> selected, string comment, IReadOnlyList<DeviceBattery> shown)
+    public static ReportSnapshot Capture(IReadOnlyList<ReportCandidate> selected, IReadOnlyList<DeviceBattery> shown)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"BatteryBar {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}, {WindowsVersion()}");
@@ -61,11 +61,8 @@ internal static class DeviceReport
             sb.AppendLine();
         }
 
-        if (comment.Trim().Length > 0)
-        {
-            sb.AppendLine("Comment: " + comment.Trim());
-            sb.AppendLine();
-        }
+        string header = sb.ToString();
+        sb.Clear();
 
         sb.AppendLine("BatteryBar shows: " + (shown.Count == 0 ? "nothing" : string.Join(", ",
             shown.Select(d => $"{StripOwner(d.Name)} {d.Percent?.ToString() ?? "?"}%"))));
@@ -93,7 +90,7 @@ internal static class DeviceReport
             sb.AppendLine("Log (recent):");
             foreach (var line in log) sb.AppendLine("  " + line);
         }
-        return sb.ToString();
+        return new ReportSnapshot(header, sb.ToString());
     }
 
     /// <summary>Ссылка на новую заявку с заполненными полями шаблона new-device.yml.</summary>
@@ -150,8 +147,15 @@ internal static class DeviceReport
     {
         try
         {
-            uint u = d.GetReportDescriptor().DeviceItems.SelectMany(i => i.Usages.GetAllValues()).FirstOrDefault();
-            return $"{u >> 16:X4}:{u & 0xFFFF:X4}";
+            var descriptor = d.GetReportDescriptor();
+            uint u = descriptor.DeviceItems.SelectMany(i => i.Usages.GetAllValues()).FirstOrDefault();
+            string usage = $"{u >> 16:X4}:{u & 0xFFFF:X4}";
+            if (u >> 16 < 0xFF00) return usage;
+            // Only descriptor metadata, never input data, HID paths or serial numbers.
+            static string Ids(IEnumerable<HidSharp.Reports.Report> reports) =>
+                string.Join(",", reports.Select(r => r.ReportID).Distinct().OrderBy(id => id).Take(8)
+                    .Select(id => id.ToString("X2")));
+            return $"{usage} ids(in/out/feature)={Ids(descriptor.InputReports)}/{Ids(descriptor.OutputReports)}/{Ids(descriptor.FeatureReports)}";
         }
         catch
         {

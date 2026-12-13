@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using BatteryBar;
 using BatteryBar.Providers;
 using static BatteryBar.Providers.ReceiverProvider;
@@ -161,4 +162,57 @@ foreach (var family in Enum.GetValues<Family>())
     var echo = Request(family, 65);
     Check(Parse(family, echo) == null, family + " echo");
 }
+var scan = new LogitechProvider.SlotScan();
+for (int tick = 0; tick < 2; tick++)
+{
+    var slots = scan.Next().ToArray();
+    Check(slots.Length == 6, "initial scan and second chance");
+    foreach (var slot in slots) scan.Record(slot, slot == 5);
+}
+var round = Enumerable.Range(0, 3).Select(_ => scan.Next().ToArray()).ToArray();
+Check(round.All(s => s.Contains((byte)5) && s.Length <= 3), "live Logitech slots every poll");
+Check(round.SelectMany(s => s).Distinct().Count() == 6, "recheck all empty slots");
+scan.Record(2, true);
+Check(scan.Next().Contains((byte)2), "reconnected slot");
+scan.Record(2, false);
+Check(scan.Next().Contains((byte)2), "single missed reply still active");
+Check(ConnectionPairs.Covered(0x3554, 0xF58A, [(0x3554, 0xF58C)]), "matching CompX cable");
+Check(!ConnectionPairs.Covered(0x3554, 0xF53C, [(0x3554, 0xF58C)]), "unrelated mouse #44");
+Check(!ConnectionPairs.Covered(0x373B, 0xF58A, [(0x3554, 0xF58C)]), "different vendor");
+Check(ConnectionPairs.CompxId(0x3554, 0xF50F) == "compx-usb:lamzu", "legacy ID");
+DeviceBattery Mouse(string id) => new(id, "Mouse", DeviceKind.Mouse, 65, ChargeState.Discharging);
+Check(!ConnectionPairs.SameDevice(Mouse("compx:3554:F53C"), Mouse("compx:3554:F53D")), "generic name collision");
+Check(ConnectionPairs.SameDevice(Mouse("compx:3554:F58A"), Mouse("compx-usb:3554:F58C")), "CompX handoff");
+Check(ConnectionPairs.SameDevice(Mouse("lamzu-usb:373E:001C"), Mouse("lamzu:373E:001E")), "Maya X handoff");
+Check(!ConnectionPairs.SameDevice(Mouse("logi:adaptor|1"), Mouse("logi:adaptor|2")), "two wireless slots");
+Check(ConnectionPairs.SameDevice(Mouse("logi:adaptor|1"), Mouse("logi:cable|255")), "Logitech cable handoff");
+var checkpoint = new StateCheckpoint();
+var seen = DateTime.UtcNow;
+var mouse = Mouse("compx:3554:F53C");
+Check(checkpoint.ShouldSave([(mouse, seen)], 0, false), "first save");
+checkpoint.Saved([(mouse, seen)], 0);
+Check(!checkpoint.ShouldSave([(mouse, seen)], 61000, true), "unchanged snapshot");
+Check(!checkpoint.ShouldSave([(mouse, seen.AddSeconds(5))], 5000, false), "timestamp throttled");
+Check(checkpoint.ShouldSave([(mouse, seen.AddSeconds(5))], 5000, true), "flush on exit");
+Check(checkpoint.ShouldSave([(mouse, seen.AddMinutes(1))], 60000, false), "checkpoint heartbeat");
+Check(checkpoint.ShouldSave([(mouse with { Percent = 64 }, seen)], 5000, false), "level change");
+Check(checkpoint.ShouldSave([], 5000, false), "device removed");
+var snapshot = new ReportSnapshot("Header\n", "Log");
+Check(snapshot.WithComment("   ") == "Header\nLog", "blank comment");
+Check(snapshot.WithComment("  new  ") == "Header\nComment: new" + Environment.NewLine + Environment.NewLine + "Log", "trim comment");
+Check(snapshot.WithComment("changed").EndsWith("Log") && snapshot.WithComment("") == "Header\nLog", "reusable snapshot");
+Check(ConnectionPairs.CanHaveWirelessCopy("logi:direct|255") &&
+    !ConnectionPairs.CanHaveWirelessCopy("logi:receiver|1"), "stale USB on disconnect");
+Check(!ConnectionPairs.SameDevice(Mouse("logi:direct|255") with { Name = "Logitech" },
+    Mouse("logi:receiver|1") with { Name = "Logitech" }), "brand alone is ambiguous");
+var hour = new StateCheckpoint();
+int writes = 0;
+for (int tick = 0; tick < 720; tick++)
+{
+    var sameLevel = new[] { (mouse, seen.AddSeconds(5 * tick)) };
+    if (!hour.ShouldSave(sameLevel, 5000L * tick, false)) continue;
+    writes++;
+    hour.Saved(sameLevel, 5000L * tick);
+}
+Check(writes == 60, "stable charge, one checkpoint per minute");
 Console.WriteLine($"{count} checks passed");

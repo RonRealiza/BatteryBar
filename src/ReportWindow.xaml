@@ -57,7 +57,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="StatusText" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <Button Grid.Column="1" Content="{x:Static local:L.ReportCopy}" MinWidth="150" Margin="0,0,8,0" Click="Copy_Click" />
+                <Button x:Name="CopyButton" Grid.Column="1" Content="{x:Static local:L.ReportCopy}" MinWidth="150" Margin="0,0,8,0" Click="Copy_Click" />
                 <Button x:Name="SendButton" Grid.Column="2" Content="{x:Static local:L.ReportSend}" MinWidth="170" Click="Send_Click"
                         Style="{DynamicResource AccentButtonStyle}" />
             </Grid>

@@ -25,9 +25,6 @@ internal sealed class CompxMouseProvider : IBatteryProvider
     private const byte CmdBattery = 0x04;
     private const byte ChecksumTotal = 0x55;
 
-    // Коды мыши, подключённой кабелем: такая запись не удерживается, когда кабель вынут.
-    private static readonly HashSet<int> CableIds = new() { 0xF50F, 0xF58C, 0xF58F, 0xF502, 0xFB3D, 0xF526, 0xF5F6 };
-
     // Ресиверы и кабели известных моделей (по mouse_tray и lamzu-ctl); у остальных название — из названия ресивера.
     private static readonly Dictionary<int, string> Models = new()
     {
@@ -54,13 +51,12 @@ internal sealed class CompxMouseProvider : IBatteryProvider
         // Кабели первыми: если мышь ответила по кабелю, ту же мышь по ресиверу не показываем, чтобы не было двух значков.
         var devices = DeviceList.Local.GetHidDevices()
             .Where(d => VendorIds.Contains(d.VendorID) && IsControlInterface(d))
-            .OrderBy(d => CableIds.Contains(d.ProductID) ? 0 : 1)
+            .OrderByDescending(d => ConnectionPairs.IsCable(d.ProductID))
             .ToList();
-        bool cableAnswered = false;
+        var cables = new HashSet<(int, int)>();
         foreach (var dev in devices)
         {
-            bool cable = CableIds.Contains(dev.ProductID);
-            if (!cable && cableAnswered) continue;
+            if (ConnectionPairs.Covered(dev.VendorID, dev.ProductID, cables)) continue;
             string key = $"{dev.VendorID:X4}:{dev.ProductID:X4}";
             try
             {
@@ -76,9 +72,9 @@ internal sealed class CompxMouseProvider : IBatteryProvider
                     }
                     if (r == null || Parse(r) is not { } battery) continue;
 
-                    result.Add(new DeviceBattery(IdOf(dev.VendorID, dev.ProductID, cable), NameOf(dev), DeviceKind.Mouse,
+                    result.Add(new DeviceBattery(ConnectionPairs.CompxId(dev.VendorID, dev.ProductID), NameOf(dev), DeviceKind.Mouse,
                         battery.Percent, battery.State));
-                    cableAnswered |= cable;
+                    if (ConnectionPairs.IsCable(dev.ProductID)) cables.Add((dev.VendorID, dev.ProductID));
                 }
             }
             catch (Exception ex)
@@ -87,16 +83,6 @@ internal sealed class CompxMouseProvider : IBatteryProvider
             }
         }
         return result;
-    }
-
-    /// <summary>
-    /// «compx:…» BatteryMonitor удерживает (мышь засыпает), «compx-usb:…» — нет (кабель вынули).
-    /// У LAMZU — прежние Id первой версии модуля, чтобы не сбросились порядок и своё название.
-    /// </summary>
-    private static string IdOf(int vid, int pid, bool cable)
-    {
-        if (vid == 0x3554 && pid is 0xF50D or 0xF50F) return cable ? "compx-usb:lamzu" : "compx:lamzu";
-        return $"{(cable ? "compx-usb" : "compx")}:{vid:X4}:{pid:X4}";
     }
 
     /// <summary>Модель из таблицы, иначе название ресивера без «Receiver», «1k dongle» и т. п.; пустое — «Мышь».</summary>

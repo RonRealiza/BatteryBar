@@ -30,7 +30,7 @@ internal sealed class BatteryMonitor : IDisposable
     private volatile bool _forceAll;
     private volatile bool _stopped;
     private string? _lastSummary;
-    private string? _savedState;
+    private readonly StateCheckpoint _checkpoint = new();
 
     public event Action<IReadOnlyList<DeviceBattery>>? Updated;
 
@@ -84,6 +84,7 @@ internal sealed class BatteryMonitor : IDisposable
                 var timer = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
+                    if (force) provider.RefreshNow();
                     foreach (var d in provider.Poll())
                     {
                         // Одно и то же устройство может прийти дважды (по проводу и через ресивер) — оставляем первое.
@@ -138,6 +139,7 @@ internal sealed class BatteryMonitor : IDisposable
 
             _wake.WaitOne(Tick);
         }
+        SaveState(force: true);
         foreach (var provider in _providers.OfType<IDisposable>())
         {
             try { provider.Dispose(); }
@@ -152,8 +154,9 @@ internal sealed class BatteryMonitor : IDisposable
     /// </summary>
     private List<DeviceBattery> WithoutStaleCopies(HashSet<string> fresh) =>
         _lastSeen.Values
-            .Where(v => !IsSticky(v.Device.Id) || fresh.Contains(v.Device.Id) || !_lastSeen.Values.Any(o =>
-                o.Device.Id != v.Device.Id && o.Device.Kind == v.Device.Kind && o.Device.Name == v.Device.Name
+            .Where(v => fresh.Contains(v.Device.Id)
+                || !(IsSticky(v.Device.Id) || ConnectionPairs.CanHaveWirelessCopy(v.Device.Id))
+                || !_lastSeen.Values.Any(o => ConnectionPairs.SameDevice(v.Device, o.Device)
                 && (fresh.Contains(o.Device.Id) || o.Seen > v.Seen)))
             .Select(v => v.Device)
             .ToList();
@@ -235,17 +238,18 @@ internal sealed class BatteryMonitor : IDisposable
         }
     }
 
-    private void SaveState()
+    private void SaveState(bool force = false)
     {
         try
         {
-            var entries = _lastSeen.Where(kv => IsSticky(kv.Key))
-                .Select(kv => new SavedEntry(kv.Value.Device, kv.Value.Seen)).ToList();
+            var devices = _lastSeen.Values.Where(v => IsSticky(v.Device.Id)).ToArray();
+            var now = Environment.TickCount64;
+            if (!_checkpoint.ShouldSave(devices, now, force)) return;
+            var entries = devices.Select(v => new SavedEntry(v.Device, v.Seen)).ToList();
             string json = JsonSerializer.Serialize(entries);
-            if (json == _savedState) return;
             Directory.CreateDirectory(Log.Directory);
             File.WriteAllText(StatePath, json);
-            _savedState = json;
+            _checkpoint.Saved(devices, now);
         }
         catch (Exception ex)
         {

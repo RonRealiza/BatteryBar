@@ -39,7 +39,8 @@ internal sealed class LamzuProvider : IBatteryProvider
         _offline.Clear();
         var result = new List<DeviceBattery>();
         foreach (var dev in DeviceList.Local.GetHidDevices(VendorId)
-                     .Where(d => ProductIds.Contains(d.ProductID) && IsBatteryInterface(d)))
+                     .Where(d => ProductIds.Contains(d.ProductID) && IsBatteryInterface(d))
+                     .OrderByDescending(d => d.ProductID == 0x001C))
         {
             // Кабель (001C) не засыпает: пропал — значит, вынули, BatteryMonitor такую запись не удерживает.
             string prefix = dev.ProductID == 0x001C ? "lamzu-usb" : "lamzu";
@@ -71,6 +72,7 @@ internal sealed class LamzuProvider : IBatteryProvider
                         : percent >= 100 ? ChargeState.Full
                         : ChargeState.Discharging;
                     result.Add(new DeviceBattery(id, "LAMZU Maya X", DeviceKind.Mouse, percent, state));
+                    if (dev.ProductID == 0x001C) break;
                 }
             }
             catch (Exception ex)

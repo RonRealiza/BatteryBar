@@ -44,9 +44,15 @@ internal partial class ReportWindow : Window
 
     // Модель подставляем из названий отмеченных устройств, пока пользователь не исправил её сам.
     private string _autoModel = "";
+    private ReportSnapshot? _snapshot;
+    private int _revision;
+    private bool _opening;
 
     private async void DeviceCheck_Changed(object sender, RoutedEventArgs e)
     {
+        int revision = ++_revision;
+        _snapshot = null;
+        StatusText.Text = "";
         var selected = Selected();
         if (selected.Count > 0)
         {
@@ -56,31 +62,67 @@ internal partial class ReportWindow : Window
         string auto = string.Join(", ", selected.Select(c => c.Title.Split("  (")[0]).Distinct());
         if (ModelBox.Text == _autoModel) ModelBox.Text = auto;
         _autoModel = auto;
-        await UpdatePreviewAsync();
+        UpdatePreview();
+        if (selected.Count == 0) return;
+        await Task.Delay(180);
+        if (revision != _revision || !IsVisible) return;
+        try
+        {
+            var shown = _shown();
+            var snapshot = await Task.Run(() => DeviceReport.Capture(selected, shown));
+            if (revision != _revision || !IsVisible) return;
+            _snapshot = snapshot;
+            UpdatePreview();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("report preview", ex);
+            if (revision == _revision) StatusText.Text = L.UpdateFailed(ex.Message);
+        }
     }
 
-    private async void Input_Changed(object sender, RoutedEventArgs e)
+    private void Input_Changed(object sender, RoutedEventArgs e)
     {
         if (DetailsPanel.Visibility == Visibility.Visible)
-            await UpdatePreviewAsync();
+            UpdatePreview();
     }
 
-    private async Task UpdatePreviewAsync()
+    private void UpdatePreview()
     {
-        var selected = Selected();
-        string comment = CommentBox.Text;
-        var shown = _shown();
-        PreviewBox.Text = await Task.Run(() => DeviceReport.Build(selected, comment, shown));
-        SendButton.IsEnabled = selected.Count > 0 && ModelBox.Text.Trim().Length > 0;
+        PreviewBox.Text = _snapshot?.WithComment(CommentBox.Text) ?? "";
+        CopyButton.IsEnabled = _snapshot != null;
+        SendButton.IsEnabled = !_opening && _snapshot != null && ModelBox.Text.Trim().Length > 0;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        Clipboard.SetText(PreviewBox.Text);
-        StatusText.Text = L.ReportCopied;
+        try
+        {
+            Clipboard.SetText(PreviewBox.Text);
+            StatusText.Text = L.ReportCopied;
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex) { StatusText.Text = L.UpdateFailed(ex.Message); }
     }
 
-    private void Send_Click(object sender, RoutedEventArgs e)
+    private async void Send_Click(object sender, RoutedEventArgs e)
+    {
+        if (_opening || _snapshot == null) return;
+        _opening = true;
+        SendButton.IsEnabled = false;
+        try
+        {
+            OpenIssue();
+            await Task.Delay(2000);
+        }
+        catch (Exception ex) { StatusText.Text = L.UpdateFailed(ex.Message); }
+        finally
+        {
+            _opening = false;
+            UpdatePreview();
+        }
+    }
+
+    private void OpenIssue()
     {
         string model = ModelBox.Text.Trim();
         string title = $"{L.ReportIssuePrefix} {model}";

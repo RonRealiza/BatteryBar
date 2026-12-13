@@ -28,6 +28,35 @@ internal sealed class LogitechProvider : IBatteryProvider
     private readonly Dictionary<string, (string Name, DeviceKind Kind)> _info = new();
     private readonly Dictionary<string, ((int? Percent, ChargeState State) Value, DateTime Read)> _battery = new();
     private List<string> _offline = new();
+    private readonly Dictionary<string, SlotScan> _scans = new();
+    private readonly HashSet<string> _unnamed = new();
+
+    // Scan all six slots on discovery. Keep querying live devices every tick,
+    // and rotate two empty slots per tick instead of waiting for six timeouts.
+    internal sealed class SlotScan
+    {
+        private readonly byte[] _misses = new byte[7];
+        private int _pair = -1;
+
+        internal IEnumerable<byte> Next()
+        {
+            int pair = _pair;
+            _pair = (_pair + 1) % 3;
+            for (byte i = 1; i <= 6; i++)
+                if (_misses[i] < 2 || (i - 1) / 2 == pair) yield return i;
+        }
+
+        internal void Record(byte slot, bool online) =>
+            _misses[slot] = online ? (byte)0 : (byte)Math.Min(2, _misses[slot] + 1);
+    }
+
+    public void RefreshNow()
+    {
+        _scans.Clear();
+        _battery.Clear();
+        _info.Clear();
+        _unnamed.Clear();
+    }
 
     public string Name => "logitech";
 
@@ -42,7 +71,20 @@ internal sealed class LogitechProvider : IBatteryProvider
         var all = DeviceList.Local.GetHidDevices(VendorId).ToList();
         var shorts = all.Where(d => HasLengths(d, ShortReportLength)).ToList();
 
-        foreach (var dev in all.Where(d => HasLengths(d, LongReportLength)))
+        var interfaces = all.Where(d => HasLengths(d, LongReportLength)).ToArray();
+        var present = interfaces.Select(d => d.DevicePath).ToHashSet();
+        foreach (var path in _scans.Keys.Except(present).ToArray())
+        {
+            _scans.Remove(path);
+            foreach (int slot in new[] { 1, 2, 3, 4, 5, 6, 255 })
+            {
+                string id = $"logi:{path}|{slot}";
+                _info.Remove(id);
+                _battery.Remove(id);
+                _unnamed.Remove(id);
+            }
+        }
+        foreach (var dev in interfaces)
         {
             try
             {
@@ -87,14 +129,22 @@ internal sealed class LogitechProvider : IBatteryProvider
             var hidpp = new Hidpp(longStream, shortStream);
 
             // 0xFF — устройство подключено напрямую (по проводу). Иначе перебираем слоты ресивера.
-            IEnumerable<byte> indices = hidpp.Ping(0xFF) == Link.Online ? new byte[] { 0xFF } : new byte[] { 1, 2, 3, 4, 5, 6 };
+            if (!_scans.TryGetValue(longDev.DevicePath, out var scan))
+                _scans[longDev.DevicePath] = scan = new SlotScan();
+            IEnumerable<byte> indices = hidpp.Ping(0xFF) == Link.Online ? new byte[] { 0xFF } : scan.Next();
             foreach (byte idx in indices)
             {
                 string id = $"logi:{longDev.DevicePath}|{idx}";
                 if (idx != 0xFF)
                 {
                     var link = hidpp.Ping(idx);
-                    if (link == Link.Offline) _offline.Add(id);
+                    scan.Record(idx, link == Link.Online);
+                    if (link == Link.Offline)
+                    {
+                        _offline.Add(id);
+                        _battery.Remove(id);
+                        _unnamed.Remove(id);
+                    }
                     if (link != Link.Online) continue;
                 }
 
@@ -107,12 +157,16 @@ internal sealed class LogitechProvider : IBatteryProvider
 
                 if (!_info.TryGetValue(id, out var info))
                 {
-                    // Только что проснувшаяся мышь может не ответить на запрос имени — тогда «Logitech» на этот раз,
-                    // а спросим снова при следующем опросе. Иначе запомненное «Logitech» мешало узнать ту же мышь,
-                    // подключённую по проводу.
+                    // Дадим устройству один опрос на пробуждение, чтобы временное имя
+                    // не создало вторую иконку при смене способа подключения (#42).
                     string? name = hidpp.ReadName(idx);
+                    if (name == null && _unnamed.Add(id)) continue;
                     info = (name ?? "Logitech", hidpp.ReadKind(idx));
-                    if (name != null) _info[id] = info;
+                    if (name != null)
+                    {
+                        _unnamed.Remove(id);
+                        _info[id] = info;
+                    }
                 }
 
                 result.Add(new DeviceBattery(id, info.Name, info.Kind, cached.Value.Percent, cached.Value.State));
@@ -216,6 +270,7 @@ internal sealed class LogitechProvider : IBatteryProvider
                 if (take <= 0) break;
                 bytes.AddRange(chunk.Take(take));
             }
+            if (bytes.Count != length) return null;
             var name = Encoding.UTF8.GetString(bytes.ToArray()).TrimEnd('\0').Trim();
             return name.Length > 0 ? name : null;
         }
@@ -294,7 +349,7 @@ internal sealed class LogitechProvider : IBatteryProvider
             if (n < 6 || rx[1] != tx[1]) return null;
             // Ошибки HID++ 1.0 (0x8F) и 2.0 (0xFF): [id, dev, 8F/FF, feature, func|sw, code]
             if ((rx[2] == ErrorHidpp10 || rx[2] == ErrorHidpp20) && rx[3] == tx[2] && rx[4] == tx[3]) return (Reply.Error, null);
-            if (rx[2] == tx[2] && rx[3] == tx[3]) return (Reply.Ok, rx[4..n]);
+            if (n >= 7 && rx[2] == tx[2] && rx[3] == tx[3]) return (Reply.Ok, rx[4..n]);
             return null;
         }
 
