@@ -8,6 +8,7 @@
     <PackageReference Include="HidSharp" Version="2.1.0" />
     <Compile Include="../src/DeviceBattery.cs;../src/Log.cs" />
     <Compile Include="../src/TaskbarCompatibility.cs" />
+    <Compile Include="../src/Providers/ReceiverLink.cs" />
     <Compile Include="../src/Providers/AulaProvider.cs;../src/Providers/ReceiverProvider.cs;../src/Providers/AttackSharkProvider.cs" />
   </ItemGroup>
 </Project>

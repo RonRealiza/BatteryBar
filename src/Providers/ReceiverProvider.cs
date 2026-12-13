@@ -22,24 +22,32 @@ internal sealed class ReceiverProvider : IBatteryProvider
         {
             try
             {
-                Func<HidStream, DeviceBattery?>? read = (dev.VendorID, dev.ProductID) switch
+                DeviceBattery? WithStream(Func<HidStream, DeviceBattery?> query)
                 {
-                    (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => ReadV9,
-                    (0x373B, 0x1216) when Matches(dev, "NK mouse NANO dongle", 0xFF050001) => ReadNano,
-                    (0x3151, 0x402D) when Matches(dev, "AJAZZ 2.4G 8K", 0xFFFF0002) => ReadAjazz,
+                    if (!dev.TryOpen(out var stream)) return null;
+                    using (stream) return query(stream);
+                }
+                Func<DeviceBattery?>? read = (dev.VendorID, dev.ProductID) switch
+                {
+                    (0x1532, 0x054E) when Matches(dev, "Razer Barracuda X", 0xFF000001)
+                        => () => WithStream(s => ReceiverLink.Barracuda(dev, s)),
+                    (0x1532, 0x0550) when Matches(dev, "Razer Barracuda X 2.4", 0xFF000001)
+                        => () => WithStream(s => ReceiverLink.Barracuda(dev, s)),
+                    (0x3837, 0x4150) when Matches(dev, "MCHOSE K7 Ultra", 0xFF010001)
+                        => () => ReceiverLink.K7(dev),
+                    (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(ReadV9),
+                    (0x373B, 0x1216) when Matches(dev, "NK mouse NANO dongle", 0xFF050001) => () => WithStream(ReadNano),
+                    (0x3151, 0x402D) when Matches(dev, "AJAZZ 2.4G 8K", 0xFFFF0002) => () => WithStream(ReadAjazz),
                     _ => null
                 };
-                if (read == null || !dev.TryOpen(out var stream)) continue;
-                using (stream)
+                if (read == null) continue;
+                if (read() is { } battery)
                 {
-                    if (read(stream) is { } battery)
-                    {
-                        _silent.Remove(dev.DevicePath);
-                        result.Add(battery);
-                    }
-                    else if (_silent.Add(dev.DevicePath))
-                        Log.Write($"receiver {dev.VendorID:X4}:{dev.ProductID:X4}: no valid battery reply");
+                    _silent.Remove(dev.DevicePath);
+                    result.Add(battery);
                 }
+                else if (_silent.Add(dev.DevicePath))
+                    Log.Write($"receiver {dev.VendorID:X4}:{dev.ProductID:X4}: no valid battery reply");
             }
             catch (Exception ex) { Log.Error($"receiver {dev.VendorID:X4}:{dev.ProductID:X4}", ex); }
         }
@@ -48,9 +56,12 @@ internal sealed class ReceiverProvider : IBatteryProvider
 
     private static bool Matches(HidDevice d, string product, uint usage)
     {
-        bool lengths = usage == 0xFFFF0002
-            ? d.GetMaxFeatureReportLength() == 65 && d.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase)
-            : d.GetMaxInputReportLength() == 64 && d.GetMaxOutputReportLength() == 64;
+        bool lengths = usage switch
+        {
+            0xFFFF0002 => d.GetMaxFeatureReportLength() == 65 && d.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase),
+            0xFF010001 => d.GetMaxFeatureReportLength() == 65 && d.GetMaxInputReportLength() == 65 && d.GetMaxOutputReportLength() == 65,
+            _ => d.GetMaxInputReportLength() == 64 && d.GetMaxOutputReportLength() == 64
+        };
         return lengths && string.Equals(d.GetProductName()?.Trim(), product, StringComparison.OrdinalIgnoreCase)
             && HasUsage(d, usage);
     }
