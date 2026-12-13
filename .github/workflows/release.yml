@@ -1,0 +1,135 @@
+name: BatteryBar release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'releases/v*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batterybar-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check release intent and project version
+        id: plan
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content BatteryBar.csproj -Raw)).Project.PropertyGroup.Version
+          if ($v -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Invalid version' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          $subject = git log -1 --format=%s
+          if ($LASTEXITCODE) { throw 'Cannot read commit' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $subject -clike 'Release v*') {
+            if ($subject -cne "Release v$v") { throw 'Commit and project versions differ' }
+            $notes = "releases/v$v.md"
+            if ([string]::IsNullOrWhiteSpace((Get-Content $notes -Raw))) { throw 'Missing release notes' }
+            'publish=true' >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host 'Build and verify only. No release will be created.'
+          }
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run receiver and taskbar checks
+        run: dotnet run --project tests/ReceiverChecks.csproj -c Release
+
+      - name: Install Inno Setup 6.6.1
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'inno.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_6_1/innosetup-6.6.1.exe' -OutFile $file
+          # Microsoft winget-pkgs, JRSoftware.InnoSetup 6.6.1
+          if ((Get-FileHash $file).Hash -ne 'D243CE440C02705530699554FB9612B9B2BD7A2A90629CDB7F41E66F5FAEB91F') { throw 'Invalid Inno Setup checksum' }
+          $process = Start-Process $file -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS' -Wait -PassThru
+          if ($process.ExitCode) { throw "Inno Setup exited with $($process.ExitCode)" }
+
+      - name: Build installer and portable package
+        env:
+          BATTERYBAR_REVISION: ${{ github.sha }}
+        shell: pwsh
+        run: ./tools/release.ps1
+
+      - name: Verify files, hashes and portable startup
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          $v = $env:VERSION
+          Set-Location "dist/$v"
+          $files = @("BatteryBar-$v-Portable.zip", "BatteryBar-$v-Setup.exe")
+          $expected = foreach ($file in $files) {
+            if ((Get-Item $file).Length -le 0) { throw "Empty file $file" }
+            '{0}  {1}' -f (Get-FileHash $file).Hash.ToLowerInvariant(), $file
+          }
+          if (Compare-Object $expected (Get-Content SHA256SUMS.txt) -CaseSensitive) { throw 'Incorrect SHA256SUMS.txt' }
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke'
+          Expand-Archive $files[0] $dir
+          $exe = Join-Path $dir 'BatteryBar/BatteryBar.exe'
+          if (!(Test-Path "$dir/BatteryBar/portable") -or (Get-Item $exe).VersionInfo.ProductVersion -ne "$v+$env:GITHUB_SHA") { throw 'Wrong portable package' }
+          $image = Join-Path $dir 'preview.png'
+          $p = Start-Process $exe -ArgumentList '--icons-preview', ('"{0}"' -f $image) -Wait -PassThru
+          if ($p.ExitCode -or !(Test-Path $image) -or !(Get-Item $image).Length) { throw 'Portable startup failed' }
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: BatteryBar-${{ steps.plan.outputs.version }}
+          path: dist/${{ steps.plan.outputs.version }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: BatteryBar-${{ needs.build.outputs.version }}
+          path: packages
+      - name: Publish stable release and verify uploaded assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          latest=$(gh release view --json tagName --jq .tagName)
+          [[ "$latest" != "$tag" && "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" | jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/releases/$tag.md?ref=$GITHUB_SHA" > notes.md
+          test -s notes.md
+          cd packages
+          files=("BatteryBar-$VERSION-Portable.zip" "BatteryBar-$VERSION-Setup.exe" SHA256SUMS.txt)
+          sha256sum --strict -c SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "BatteryBar $VERSION" --notes-file ../notes.md "${files[@]}"
+          gh release view "$tag" --json assets --jq '.assets[] | [.name,.digest] | @tsv' > ../uploaded.tsv
+          for file in "${files[@]}"; do
+            grep -Fx "$file"$'\t'"sha256:$(sha256sum "$file" | cut -d' ' -f1)" ../uploaded.tsv
+          done
+          test "$(gh release view --json tagName --jq .tagName)" = "$tag"
