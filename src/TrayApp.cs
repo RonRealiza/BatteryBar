@@ -101,6 +101,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new ZornherProvider(),
             new AulaProvider(),
             new ReceiverProvider(),
+            new FamilyProvider(),
             new AttackSharkProvider(),
             new AkkoProvider(),
             new CompxMouseProvider(),

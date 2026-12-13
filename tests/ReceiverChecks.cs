@@ -3,6 +3,7 @@ using System.Drawing;
 using BatteryBar;
 using BatteryBar.Providers;
 using static BatteryBar.Providers.ReceiverProvider;
+using static BatteryBar.Providers.BatteryReports;
 
 int count = 0;
 void Check(bool ok, string name)
@@ -65,7 +66,7 @@ k7[5] = 0xBE;
 k7[10] = 246;
 k7[11] = 185;
 k7[12] = 254;
-Check(ReceiverLink.ParseK7(k7) is { Percent: 70, State: ChargeState.Charging }, "K7 charging");
+Check(ReceiverLink.ParseK7(k7) is { Kind: DeviceKind.Mouse, Percent: 70, State: ChargeState.Charging }, "K7 mouse #40");
 Check(ReceiverLink.ParseK7(k7[..12]) == null, "K7 truncated");
 k7[10] = 254;
 Check(ReceiverLink.ParseK7(k7) == null, "K7 offline");
@@ -84,4 +85,80 @@ Check(ReceiverLink.Value(replyX, 0x21) == 92 && parts.Count == 1, "Barracuda lev
 Check(ReceiverLink.Value(replyX, 0x2A) == null, "Barracuda unrelated reply");
 replyX[13] = 101;
 Check(ReceiverLink.Value(replyX, 0x21) == null, "Barracuda invalid level");
+Check(Profile.Catalog.Count == 295, "distinct USB IDs");
+Check(!Profile.Catalog.ContainsKey(0x046D0ACB) && !Profile.Catalog.ContainsKey(0x31514011)
+    && !Profile.Catalog.ContainsKey(0x38EE0002), "no G435 bridge or Akko overlap");
+Check(FamilyProvider.InterfaceOf("HID#Vid_0c45&Pid_fdfd&MI_03#") == 3 &&
+    FamilyProvider.InterfaceOf("mi_0A") == 10 && FamilyProvider.InterfaceOf("mi_") == -1, "interface parsing");
+var sonix = Profile.Catalog[0x0C45FDFD];
+Check(sonix.Accepts(3, 0xFF600061, 33, 33, 0) && !sonix.Accepts(4, 0xFF600061, 65, 65, 0)
+    && !sonix.Accepts(4, 0xFF600061, 33, 33, 0), "AJAZZ #31 #42");
+Check(!Profile.Catalog[0x05AC024F].Accepts(2, 0xFF130001, 65, 65, 65), "TH99 #27 shared VID/PID");
+Check(Profile.Catalog[0x093A522C].Accepts(3, 0xFF050001, 33, 33, 9), "Lunacy #34");
+Check(Profile.Catalog[0x25A7FA7C].Accepts(1, 0xFF020002, 0, 0, 17) &&
+    !Profile.Catalog[0x25A7FA7C].Accepts(1, 0xFF010000, 17, 0, 0), "CompX #38 feature only");
+Check(Profile.Catalog[0x0B051A72] with { Cable = true } == Profile.Catalog[0x0B051A70], "ASUS shared identity");
+Check(Profile.Catalog[0x31515031].Accepts(2, 0xFFFF0002, 0, 0, 65)
+    && !Profile.Catalog[0x31515031].Accepts(2, 0xFFFF0001, 0, 0, 65), "Rongyuan collection");
+Check(Slot([0, 1, 74, 25, 0, 0, 1], true)?.Percent == 25 &&
+    Slot([0, 1, 74, 25, 0, 0, 1], false)?.Percent == 74, "Rongyuan two slots");
+Check(Slot([0, 1, 74, 25, 0, 1, 1], true) == null && Slot([0, 0, 0, 0, 0, 0, 0], false) == null, "offline slots");
+Check(Request(Family.Sonix, 33) is [0, 0x20, 1, .., 0x21], "SONiX checksum");
+Check(Parse(Family.Sonix, [0, 0x20, 1, 0, 73])?.Percent == 73 &&
+    Parse(Family.Sonix, [0, 0x20, 1, 0, 0]) == null, "SONiX sleeping");
+var info = new byte[33];
+info[1] = 0x55; info[2] = 16; info[3] = 24; info[26] = 66; info[27] = 2;
+Check(Parse(Family.SonixInfo, info) == new Reading(66, ChargeState.Charging), "SONiX device info");
+info[4] = 24;
+Check(Parse(Family.SonixInfo, info) == null, "SONiX continuation");
+Check(Parse(Family.AsusKeyboard, [0, 18, 1, 0, 0, 0, 71, 4, 1, 0, 10])?.Percent == 71, "ROG Scope");
+byte[] asus = [0, 18, 7, 0, 0, 3, 0, 0, 0, 0, 1];
+Check(Parse(Family.AsusSteps, asus) == new Reading(75, ChargeState.Charging)
+    && Parse(Family.Asus, asus)?.Percent == 3, "ROG scale");
+asus[5] = 5;
+Check(Parse(Family.AsusSteps, asus) == null, "ROG steps overflow");
+Check(Parse(Family.Incott, [9, 0xE1, 0]) == new Reading(97, ChargeState.Charging)
+    && Parse(Family.Incott, [9, 0x5F, 0])?.Percent == 95 && Parse(Family.Incott, [9, 127, 0]) == null, "Incott");
+var split = Request(Family.Split, 17);
+Check(split[16] == 0x49 && Parse(Family.Split, split) == null, "CompX checksum, echo");
+split[0] = 9; split[6] = 83; split[7] = 1;
+Check(Parse(Family.Split, split, 0x25A7FA7C) == new Reading(83, ChargeState.Charging), "CompX level");
+Check(Parse(Family.Glorious, [0, 0xA1, 0, 0, 0, 0, 0x83, 0, 0])?.Percent == 0
+    && Parse(Family.Glorious, [0, 0xA4, 0, 0, 0, 0, 0x83, 0, 50]) == null, "Glorious awake zero");
+var kc = Request(Family.Keychron, 64);
+kc[0] = 0xB4; kc[20] = 188;
+Check(Parse(Family.Keychron, kc) == new Reading(60, ChargeState.Charging)
+    && Parse(Family.Vgn, kc) == new Reading(60), "KC2 charge bit");
+Check(Parse(Family.Link, [81, 6, 1, 0, 52, 52, 63, 208, 0, 0, 0, 99, 0])?.Percent == 99, "Keychron Link");
+byte[] mc = Request(Family.Mchose, 65);
+mc[2] = 0xAC; mc[3] = 0xAD; mc[10] = 246; mc[11] = 173;
+Check(Parse(Family.Mchose, mc, 0x52531020)?.Percent == 82 &&
+    Parse(Family.Mchose, mc, 0x38371001) == null, "MCHOSE vendor validation");
+byte[] jabra = [5, 0, 4, 33, 0xC8, 18, 2, 1, 80];
+Check(Parse(Family.Jabra, jabra, sequence: 33) == new Reading(80, ChargeState.Charging)
+    && Parse(Family.Jabra, jabra, sequence: 32) == null, "Jabra sequence");
+Check(Parse(Family.Jbl, [0x49, 88])?.Percent == 88 && Parse(Family.Jbl, [0x68, 1]) == null, "JBL stale report");
+Check(Parse(Family.Bragi, [1, 1, 2, 0, 0x23, 3, 0, 0])?.Percent == 80 &&
+    Parse(Family.Bragi, [1, 1, 2, 1, 0x23, 3, 0, 0]) == null, "Bragi status and rounding");
+Check(!Profile.Catalog.ContainsKey(0x37B0000C) && !Profile.Catalog.ContainsKey(0x36A7A887),
+    "exclude Tachi and Beast X Gen 1");
+Check(Parse(Family.DriverCore, [0, 161, 0, 2, 2, 0, 131, 0, 89])?.Percent == 89 &&
+    Parse(Family.DriverCore, [0, 161, 0, 2, 2, 0, 131, 0, 0]) == null, "DriverCore offline");
+byte[] quantum = [134, 0, 221, 1, 0, 1, 0, 0, 0, 0, 0, 13, 0, 1, 0, 208];
+Check(Parse(Family.Quantum, quantum) == new Reading(80, ChargeState.Charging), "Quantum HIDV3");
+quantum[10] = 128;
+Check(Parse(Family.Quantum, quantum) == null, "Quantum error");
+byte[] nari = [255, 15, 5, 254, 18, 4, 31, 8, 5, 3, 5, 2, 13, 224, 30];
+Check(Parse(Family.Nari, nari)?.Percent == 30, "Nari on battery");
+nari[11] = 9;
+Check(Parse(Family.Nari, nari) == new Reading(null, ChargeState.Charging), "Nari ignore stale charge");
+nari[12] = nari[13] = 0;
+Check(Parse(Family.Nari, nari) == null, "Nari off");
+foreach (var family in Enum.GetValues<Family>())
+{
+    Check(Parse(family, []) == null && Parse(family, [0]) == null, family + " truncated");
+    if (family is Family.Incott or Family.Jbl) continue;
+    var echo = Request(family, 65);
+    Check(Parse(family, echo) == null, family + " echo");
+}
 Console.WriteLine($"{count} checks passed");

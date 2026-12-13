@@ -55,7 +55,7 @@ internal static class ReceiverLink
         if ((vid, pid) is not ((0x3837, 0x4150) or (0x5253, 0x1020))) return null;
         int flags = r[10] ^ 255, level = r[11] ^ 255;
         if ((flags & 15) == 1 || level > 100) return null;
-        return new("mchose:k7ultra", "MCHOSE K7 Ultra", DeviceKind.Keyboard, level,
+        return new("mchose:k7ultra", "MCHOSE K7 Ultra", DeviceKind.Mouse, level,
             r[12] == 255 ? ChargeState.Discharging : ChargeState.Charging);
     }
 

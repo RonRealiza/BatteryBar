@@ -39,6 +39,7 @@ $portable = Join-Path $stage 'BatteryBar'
 New-Item -ItemType Directory $portable | Out-Null
 Copy-Item (Join-Path $portableBuild 'BatteryBar.exe') $portable
 Copy-Item (Join-Path $root 'LICENSE') $portable
+Copy-Item (Join-Path $root 'docs\BatteryTray-LICENSE.txt') $portable
 # Метка: с ней настройки и журнал хранятся в папке data рядом с программой.
 Set-Content (Join-Path $portable 'portable') 'BatteryBar portable mode: settings and log are stored in the data folder next to the program.'
 Compress-Archive -Path $portable -DestinationPath (Join-Path $stage "BatteryBar-$version-Portable.zip")
