@@ -161,7 +161,7 @@ public static class L
     public static string ReportSend => T("Отправить на GitHub", "Send to GitHub");
     public static string ReportCopied => T("Отчёт скопирован — можно вставить в письмо или сообщение", "Report copied — you can paste it into an email or message");
     public static string ReportIssuePrefix => T("[Устройство]", "[Device]");
-    public static string ReportPasteHere => T("Отчёт скопирован в буфер обмена — вставьте его сюда (Ctrl+V).", "The report was copied to the clipboard — paste it here (Ctrl+V).");
+    public static string ReportShortened => T("Для GitHub сокращён журнал. Полный отчёт можно скопировать здесь.", "Log shortened for GitHub. You can copy the full report here.");
     public static string ReportTooLong => T("Отчёт длинный и скопирован в буфер — вставьте его в заявку (Ctrl+V)", "The report is long and was copied — paste it into the issue (Ctrl+V)");
     public static string ReportOpening => T("Открываю GitHub — проверьте заявку и нажмите «Create»", "Opening GitHub — check the issue and press “Create”");
     public static string ReportUnnamed => T("Без названия", "Unnamed");

@@ -126,20 +126,24 @@ internal partial class ReportWindow : Window
     {
         string model = ModelBox.Text.Trim();
         string title = $"{L.ReportIssuePrefix} {model}";
-        string report = PreviewBox.Text;
-
-        string url = DeviceReport.IssueUrl(title, model, report);
-        Log.Write($"report: issue url {url.Length} chars");
+        string Link(string body) => DeviceReport.IssueUrl(title, model, body);
+        string? report = _snapshot!.Fit(CommentBox.Text, body => Link(body).Length <= MaxUrlLength);
+        string url = Link(report ?? "");
         if (url.Length > MaxUrlLength)
         {
-            Clipboard.SetText(report);
-            url = DeviceReport.IssueUrl(title, model, L.ReportPasteHere);
+            url = DeviceReport.IssueUrl(L.ReportIssuePrefix, "", "");
+        }
+        if (report == null)
+        {
+            Clipboard.SetText(PreviewBox.Text);
             StatusText.Text = L.ReportTooLong;
+            MessageBox.Show(this, L.ReportTooLong, "BatteryBar", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         else
         {
-            StatusText.Text = L.ReportOpening;
+            StatusText.Text = report == _snapshot.WithComment(CommentBox.Text) ? L.ReportOpening : L.ReportShortened;
         }
+        Log.Write($"report: issue url {url.Length} chars");
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 }

@@ -65,7 +65,13 @@ internal static class ReceiverLink
         byte[] header = [2, 0x80, (byte)(4 + body.Length), 0, 0, 0x50, 0x41, group, sequence];
         header.CopyTo(report, 0);
         body.CopyTo(report.AsSpan(9));
-        // CRC-16/XMODEM includes zero padding and the empty checksum field.
+        SetChecksum(report);
+        return report;
+    }
+
+    // CRC-16/XMODEM includes zero padding and the empty checksum field.
+    internal static void SetChecksum(Span<byte> report)
+    {
         ushort crc = 0;
         foreach (byte value in report)
         {
@@ -75,7 +81,6 @@ internal static class ReceiverLink
         }
         report[3] = (byte)crc;
         report[4] = (byte)(crc >> 8);
-        return report;
     }
 
     internal static byte[]? NextFrame(List<byte> pending)

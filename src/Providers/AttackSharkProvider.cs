@@ -9,9 +9,9 @@ namespace BatteryBar.Providers;
 // models. Listen only on the telemetry collection, never send a command.
 internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 {
-    private sealed class Listener(HidStream stream) : IDisposable
+    private sealed class Listener(HidStream stream, Confirmation confirmation) : IDisposable
     {
-        private readonly Confirmation _confirmation = new();
+        private readonly Confirmation _confirmation = confirmation;
 
         public DeviceBattery? Drain()
         {
@@ -40,17 +40,32 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
     public string Name => "attackshark";
 
     // The first broadcast on reconnect can be a spurious 100%.
-    internal sealed class Confirmation
+    // FA60 protocol reference: daeoxide/attackshark-battery-windows.
+    internal sealed class Confirmation(string product = "", string maker = "")
     {
-        private int? _previous;
+        private readonly string? _model = (product.Trim().ToUpperInvariant(), maker.Trim().ToUpperInvariant()) switch
+        {
+            ("X11PRO V2", "ATTACK SHARK") => "Attack Shark X11PRO V2",
+            ("G11 2.4G", "FURYCUBE") => "Furycube G11",
+            _ => null
+        };
+        private (byte Marker, byte State, byte Level)? _previous;
 
         public DeviceBattery? Accept(ReadOnlySpan<byte> frame)
         {
-            int? level = frame is [3, 0x24, 0x40, 1, >= 1 and <= 100] ? frame[4] : null;
-            bool confirmed = level.HasValue && level == _previous;
-            _previous = level;
-            return confirmed ? new("xenta:fa60:24", "Attack Shark V6", DeviceKind.Mouse,
-                level, ChargeState.Discharging) : null;
+            if (frame is not [3, var marker, 0x40, 1 or 2 or 3, >= 1 and <= 100] ||
+                (_model == null && (marker != 0x24 || frame[3] != 1)))
+            {
+                _previous = null;
+                return null;
+            }
+            var sample = (marker, frame[3], frame[4]);
+            bool confirmed = _previous == sample;
+            _previous = sample;
+            if (!confirmed) return null;
+            string key = _model switch { null => "24", "Furycube G11" => "g11", _ => "x11prov2" };
+            return new("xenta:fa60:" + key, _model ?? "Attack Shark V6", DeviceKind.Mouse, frame[4],
+                frame[3] switch { 1 => ChargeState.Discharging, 3 => ChargeState.Charging, _ => ChargeState.Unknown });
         }
     }
 
@@ -65,9 +80,12 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             {
                 if (!_listeners.TryGetValue(path, out var listener))
                 {
-                    if (dev.GetMaxInputReportLength() != 5 || !ReceiverProvider.HasUsage(dev, 0x000A0000)
-                        || !dev.TryOpen(out var stream)) continue;
-                    _listeners[path] = listener = new Listener(stream);
+                    if (dev.GetMaxInputReportLength() != 5 || !ReceiverProvider.HasUsage(dev, 0x000A0000)) continue;
+                    Confirmation confirm;
+                    try { confirm = new Confirmation(dev.GetProductName() ?? "", dev.GetManufacturer() ?? ""); }
+                    catch (System.IO.IOException) { confirm = new Confirmation(); }
+                    if (!dev.TryOpen(out var stream)) continue;
+                    _listeners[path] = listener = new Listener(stream, confirm);
                 }
                 if (listener.Drain() is { } reading) result.Add(reading);
                 present.Add(path);

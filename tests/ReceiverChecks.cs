@@ -227,4 +227,50 @@ for (int tick = 0; tick < 720; tick++)
     hour.Saved(sameLevel, 5000L * tick);
 }
 Check(writes == 60, "stable charge, one checkpoint per minute");
+foreach (string product in new[] { "X11PRO V2", "G11 2.4G" })
+{
+    var rx = new AttackSharkProvider.Confirmation(product, product == "X11PRO V2" ? "ATTACK SHARK" : "FURYCUBE");
+    Check(rx.Accept([3, 0x55, 0x40, 1, 100]) == null, "ignore first battery");
+    Check(rx.Accept([3, 0x55, 0x40, 1, 67]) == null, "changed level");
+    Check(rx.Accept([3, 0x55, 0x40, 1, 67])?.Percent == 67, product);
+    Check(rx.Accept([3, 0x55, 0x40, 3, 67]) == null, "changed state");
+    Check(rx.Accept([3, 0x55, 0x40, 3, 67])?.State == ChargeState.Charging, "confirmed charging");
+    Check(rx.Accept([3, 0x24, 0x40, 3, 67]) == null, "different marker");
+    Check(rx.Accept([3, 0x55, 0x40, 1, 101]) == null, "invalid level");
+}
+var unknownMouse = new AttackSharkProvider.Confirmation("G11 2.4G", "Other");
+Check(unknownMouse.Accept([3, 0x55, 0x40, 1, 67]) == null &&
+      unknownMouse.Accept([3, 0x55, 0x40, 1, 67]) == null, "wrong manufacturer");
+var longReport = new ReportSnapshot("Device: G11\n", "BatteryBar shows: nothing\n\nLog (recent):\n  old\n  new\n");
+string? Fit(int n) => longReport.Fit("note", s => s.Length <= n);
+Check(Fit(1000) == longReport.WithComment("note"), "preserve full report");
+Check(Fit(1) == null, "require manual paste");
+var shortReport = Fit(longReport.WithComment("note").Length - 1);
+Check(shortReport != null && shortReport.Contains("note") && shortReport.Contains("new") && !shortReport.Contains("old"), "trim oldest log only");
+Check(G435Provider.Parse([0,7,0,6,9,0,0x68,0x0F]) == 74, "G435 voltage");
+Check(G435Provider.Parse([0,7,0,6,9,0,0,0]) == null && G435Provider.Parse([0,7,0,6]) == null, "G435 invalid");
+Check(G435Provider.Parse([0,7,0,6,9,0,0x68,0x10]) == 100, "G435 full");
+Check(G435Provider.Parse([0,7,0,6,9,0,0x48,0x0D]) == 0, "G435 empty");
+var packets = new System.Collections.Generic.List<byte[]>();
+int? voltageResult = G435Provider.Session((packet, wait, battery) =>
+{
+    packets.Add(packet);
+    return battery ? 74 : null;
+});
+Check(voltageResult == 74 && packets.Count == 8 && packets.All(p => p.Length == 65), "G435 session");
+Check(packets[0] is [0, 0x84, 1, 0xD1, 0x55, 1, ..], "G435 CRC");
+Check(packets[1] is [0, 0x85, 1, _, _, 1, ..] && packets[^1] is [0, 0x85, 1, _, _, 2, ..], "G435 open/close");
+Check(packets[6] is [0, 0x80, 7, _, _, 0x50, 0x41, 6, 5, 1, 0, 0x31, ..], "G435 battery query");
+packets.Clear();
+try
+{
+    G435Provider.Session((packet, wait, battery) =>
+    {
+        packets.Add(packet);
+        if (packet[1] == 0x80) throw new TimeoutException();
+        return null;
+    });
+}
+catch (TimeoutException) { }
+Check(packets.Count == 4 && packets[^1] is [0, 0x85, 1, _, _, 2, ..], "G435 cleanup on timeout");
 Console.WriteLine($"{count} checks passed");
