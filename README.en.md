@@ -63,7 +63,7 @@ Instead of the taskbar block (or together with it), every device can get its own
 | Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
 | Logitech G435 (`046D:0ADF` only) | 🧪 approximate level based on battery voltage |
 | Razer keyboards and headsets | 🧪 should work |
-| Razer Barracuda X (`1532:054E`, `1532:0550`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
+| Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
 | AULA keyboards with a 2.4G receiver (F75, F87, AU75 and others) | ✅ tested with AU75 |
 | Akko and MonsGeek keyboards with a 2.4G receiver (including magnetic ones such as Akko 5075 V5 TMR) | ✅ tested with MonsGeek |
 | Rongyuan, SONiX (including AJAZZ AK820 Pro), ASUS ROG / TUF mice and keyboards | 🧪 selected revisions |
@@ -97,7 +97,7 @@ Both the installer and the portable package include .NET 10 LTS. No separate run
 
 Click the BatteryBar tray icon to open the settings. You can hide the icon — then launching BatteryBar again (for example, from the Start menu) opens the settings.
 
-**BatteryBar 0.4.2** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
+**BatteryBar 0.4.3** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
 
 ### Tray icons are hidden?
 
