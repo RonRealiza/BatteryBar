@@ -273,4 +273,45 @@ try
 }
 catch (TimeoutException) { }
 Check(packets.Count == 4 && packets[^1] is [0, 0x85, 1, _, _, 2, ..], "G435 cleanup on timeout");
+Check(G435Provider.NeedsRetry(false, null), "G435 reconnect");
+Check(!G435Provider.NeedsRetry(false, 0), "G435 success without retry");
+Check(!G435Provider.NeedsRetry(true, null), "G435 bounded");
+int descriptors = 0;
+var dongle53 = Profile.Catalog[0x05AC024F];
+Check(!FamilyProvider.Compatible(dongle53, 2, 8, 8, 0, () => { descriptors++; return [0xFFB50001]; }) && descriptors == 0, "skip unrelated dongle #53");
+Check(!FamilyProvider.Compatible(dongle53, 3, 33, 33, 0, () => throw new NotSupportedException()), "unsupported descriptor");
+Check(FamilyProvider.Compatible(dongle53, 3, 33, 33, 0, () => [0xFF600061]), "supported Sonix");
+Check(AttackSharkProvider.Diagnostic([3,0x55,0x40,1,77])?.Contains("55") == true, "FA60 marker");
+Check(AttackSharkProvider.Diagnostic([3,0x55,1,0,0]) == null, "ignore unrelated events");
+byte[] MacReply(byte group, byte seq, byte status, int mv = 3822) =>
+    [1,0x80,15,0x50,0x49,0,0,0,0,0,0,5,0,group,(byte)(seq|128),status,(byte)mv,(byte)(mv>>8)];
+Check(MacronixProvider.Payload(MacReply(6,2,0),6,1) == null, "wrong sequence");
+Check(MacronixProvider.Payload(MacReply(6,2,0)[..16],6,2) == null, "short frame");
+Check(MacronixProvider.Percent([6,130,0,0xEE,14]) == 38, "Barracuda 3822 mV");
+Check(MacronixProvider.Percent([6,130,1,0xEE,14]) == null && MacronixProvider.Percent([6,130,0,0,0]) == null, "failed voltage");
+var bridge = new MacronixProvider();
+packets.Clear();
+Check(bridge.Session(p => {
+    packets.Add(p);
+    if (p[1] == 0x40) return [1,0x40,1,1];
+    return MacReply(p[5], p[6], 0);
+}) == 38 && packets.Count == 4 && packets[^1][9] == 0, "0552 session returns to local");
+packets.Clear();
+Check(bridge.Session(p => { packets.Add(p); return [1,0x40,0,0]; }) == null && packets.Count == 1, "0552 handshake refused");
+packets.Clear();
+Check(bridge.Session(p => {
+    packets.Add(p);
+    return p[1] == 0x40 ? [1,0x40,1,1] : MacReply(p[5], p[6], p[9]);
+}) == null && packets.Count == 3 && packets[^1][9] == 0, "0552 remote refused");
+packets.Clear();
+try
+{
+    bridge.Session(p => {
+        packets.Add(p);
+        if (p[5] == 6) throw new TimeoutException();
+        return p[1] == 0x40 ? [1,0x40,1,1] : MacReply(p[5], p[6], 0);
+    });
+}
+catch (TimeoutException) { }
+Check(packets.Count == 4 && packets[^1] is [1,128,7,80,65,14,_,2,225,0,..], "0552 cleanup after timeout");
 Console.WriteLine($"{count} checks passed");

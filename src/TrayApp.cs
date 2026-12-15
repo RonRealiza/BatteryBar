@@ -102,6 +102,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new AulaProvider(),
             new ReceiverProvider(),
             new G435Provider(),
+            new MacronixProvider(),
             new FamilyProvider(),
             new AttackSharkProvider(),
             new AkkoProvider(),

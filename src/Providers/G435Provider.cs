@@ -10,27 +10,42 @@ namespace BatteryBar.Providers;
 internal sealed class G435Provider : IBatteryProvider
 {
     public string Name => "g435";
-    public TimeSpan PollInterval => TimeSpan.FromMinutes(1);
+    // Let other devices run between sessions instead of blocking the monitor twice.
+    private bool _retry;
+    public TimeSpan PollInterval => _retry ? TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(1);
 
     public IEnumerable<DeviceBattery> Poll()
     {
+        bool retrying = _retry;
+        _retry = false;
         foreach (var device in DeviceList.Local.GetHidDevices(0x046D, 0x0ADF))
         {
             if (device.GetMaxInputReportLength() != 65 || device.GetMaxOutputReportLength() != 65 ||
                 !ReceiverProvider.HasUsage(device, 0xFF000001) ||
-                device.GetProductName()?.Trim() != "G435 Wireless Gaming Headset" ||
-                !device.TryOpen(out var stream)) continue;
-            int? percent;
-            using (stream)
+                device.GetProductName()?.Trim() != "G435 Wireless Gaming Headset") continue;
+            int? Read()
             {
-                stream.WriteTimeout = 250;
-                percent = Session((request, wait, battery) => Exchange(stream, request, wait, battery));
+                if (!device.TryOpen(out var stream)) return null;
+                using (stream)
+                {
+                    stream.WriteTimeout = 250;
+                    System.Threading.Thread.Sleep(50);
+                    int replies = 0, batteryReplies = 0;
+                    var reading = Session((request, wait, battery) => Exchange(stream, request, wait, battery,
+                        () => { replies++; if (battery) batteryReplies++; }));
+                    if (reading == null) Log.Write($"g435 0ADF: replies={replies}, during battery query={batteryReplies}");
+                    return reading;
+                }
             }
+            int? percent = Read();
+            if (NeedsRetry(retrying, percent)) _retry = true;
             if (percent is int level)
                 yield return new("g435:0adf", "Logitech G435", DeviceKind.Headset, level, ChargeState.Unknown);
             else Log.Write("g435 0ADF: no valid voltage");
         }
     }
+
+    internal static bool NeedsRetry(bool retrying, int? level) => !retrying && level == null;
 
     internal static int? Session(Func<byte[], int, bool, int?> exchange)
     {
@@ -52,12 +67,12 @@ internal sealed class G435Provider : IBatteryProvider
             Send(0x80, [0x50,0x41,14,2,1,0xE0], 120);
             Send(0x80, [0x50,0x41,14,3,2,0xE1,1], 120);
             Send(0x80, [0x50,0x41,14,4,1,0xE0], 120);
-            return Send(0x80, [0x50,0x41,6,5,1,0,0x31], 250, true);
+            return Send(0x80, [0x50,0x41,6,5,1,0,0x31], 650, true);
         }
         finally { Send(0x85, [2], 50); }
     }
 
-    private static int? Exchange(HidStream stream, byte[] packet, int wait, bool battery)
+    private static int? Exchange(HidStream stream, byte[] packet, int wait, bool battery, Action received)
     {
         stream.Write(packet);
         var clock = Stopwatch.StartNew();
@@ -69,6 +84,7 @@ internal sealed class G435Provider : IBatteryProvider
             {
                 int n = stream.Read(input, 0, input.Length);
                 if (n <= 0) break;
+                received();
                 if (battery && Parse(input.AsSpan(0, n)) is int percent) return percent;
             }
             catch (TimeoutException) { break; }

@@ -12,6 +12,7 @@
     <Compile Include="../src/TaskbarCompatibility.cs" />
     <Compile Include="../src/Providers/ReceiverLink.cs" />
     <Compile Include="../src/Providers/G435Provider.cs" />
+    <Compile Include="../src/Providers/MacronixProvider.cs" />
     <Compile Include="../src/Providers/Profile.cs;../src/Providers/FamilyProvider.cs;../src/Providers/BatteryReports.cs" />
     <Compile Include="../src/Providers/AulaProvider.cs;../src/Providers/ReceiverProvider.cs;../src/Providers/AttackSharkProvider.cs" />
   </ItemGroup>

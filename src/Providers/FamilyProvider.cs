@@ -33,8 +33,20 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
         int mi = InterfaceOf(d.DevicePath);
         int input = d.GetMaxInputReportLength(), output = d.GetMaxOutputReportLength();
         int feature = d.GetMaxFeatureReportLength();
-        return Usages(d).Any(u => p.Accepts(mi, u, input, output, feature) &&
-            (Id(d) is not (0x0ECB206B or 0x0ECB2115) || u == 0x00010000));
+        return Compatible(p, mi, input, output, feature, () => Usages(d), Id(d));
+    }
+
+    internal static bool Compatible(Profile p, int mi, int input, int output, int feature,
+        Func<IEnumerable<uint>> usages, uint id = 0)
+    {
+        if (p.Interface >= 0 && mi != p.Interface) return false;
+        if (p.Protocol == Family.Sonix && (input != 33 || output != 33)) return false;
+        try
+        {
+            return usages().Any(u => p.Accepts(mi, u, input, output, feature) &&
+                (id is not (0x0ECB206B or 0x0ECB2115) || u == 0x00010000));
+        }
+        catch (NotSupportedException) { return false; }
     }
 
     public IEnumerable<DeviceBattery> Poll()

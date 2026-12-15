@@ -9,9 +9,14 @@ namespace BatteryBar.Providers;
 // models. Listen only on the telemetry collection, never send a command.
 internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 {
+    internal static string? Diagnostic(ReadOnlySpan<byte> frame) =>
+        frame is [3, var marker, 0x40, var state, var value]
+            ? $"FA60 battery marker={marker:X2} state={state:X2} value={value}" : null;
+
     private sealed class Listener(HidStream stream, Confirmation confirmation) : IDisposable
     {
         private readonly Confirmation _confirmation = confirmation;
+        private long _nextLog;
 
         public DeviceBattery? Drain()
         {
@@ -29,6 +34,11 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 }
                 if (n <= 0) break;
                 confirmed = _confirmation.Accept(frame.AsSpan(0, n));
+                if (Environment.TickCount64 >= _nextLog && Diagnostic(frame.AsSpan(0, n)) is { } info)
+                {
+                    Log.Write(info);
+                    _nextLog = Environment.TickCount64 + 60000;
+                }
             }
             return confirmed;
         }
