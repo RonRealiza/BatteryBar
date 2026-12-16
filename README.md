@@ -109,8 +109,6 @@ BatteryBar читает заряд через Bluetooth, USB и приёмник
 
 BatteryBar работает локально без аккаунта и телеметрии. Установленная версия хранит настройки и журнал в `%LOCALAPPDATA%\BatteryBar`, портативная — в папке `data` рядом с программой. После запуска и каждые 12 часов BatteryBar проверяет обновления на GitHub. Автопроверку можно отключить. Отчёты публикуются только после вашего подтверждения на GitHub.
 
-## Разработка
+---
 
-[Сборка и архитектура](docs/DEVELOPMENT.md) · [План развития](ROADMAP.md) · [Лицензия MIT](LICENSE) · [Источники и протоколы](docs/receivers.md)
-
-Протоколы устройств основаны на открытых описаниях из [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) и [Solaar](https://github.com/pwr-Solaar/Solaar).
+[Лицензия MIT](LICENSE) · [Исходный код](src/) · [Сообщить о проблеме](https://github.com/RonRealiza/BatteryBar/issues/new?template=new-device.yml) · [Предложить идею](https://github.com/RonRealiza/BatteryBar/issues/new?template=idea.yml)

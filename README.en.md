@@ -107,8 +107,6 @@ Open **Device not detected or not working correctly?** in Settings. Select the d
 
 BatteryBar runs locally without accounts or telemetry. The installed version stores settings and logs in `%LOCALAPPDATA%\BatteryBar`. The portable version uses the adjacent `data` folder. BatteryBar checks GitHub for updates at startup and every 12 hours. You can turn automatic checks off. Reports are published only when you submit them on GitHub.
 
-## Development
+---
 
-[Build guide](docs/DEVELOPMENT.md) · [Roadmap in Russian](ROADMAP.md) · [MIT license](LICENSE) · [Protocol references](docs/receivers.md)
-
-Device protocols are based on the public descriptions from [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) and [Solaar](https://github.com/pwr-Solaar/Solaar).
+[MIT license](LICENSE) · [Source code](src/) · [Report a problem](https://github.com/RonRealiza/BatteryBar/issues/new?template=new-device-en.yml) · [Suggest an idea](https://github.com/RonRealiza/BatteryBar/issues/new?template=idea-en.yml)

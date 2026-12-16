@@ -111,3 +111,7 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1
 - Windows 10. Проверьте горизонтальную и вертикальную панель, поиск, закреплённые приложения, дополнительный монитор и масштаб 100–200 %. Блок должен находиться между приложениями и областью уведомлений.
 - Windows 11. Проверьте выравнивание кнопок слева и по центру, виджеты и второй монитор.
 - Обе системы. Заполните панель окнами, затем освободите место. Проверьте временные значки в трее и возврат блока. Повторите после перезапуска Проводника, проверьте автоскрытие и режимы отображения.
+
+## Источники протоколов
+
+Протоколы устройств основаны на открытых описаниях из [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) и [Solaar](https://github.com/pwr-Solaar/Solaar). См. также [каталог USB-устройств и ссылки на протоколы](receivers.md).
