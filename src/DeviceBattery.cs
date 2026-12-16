@@ -15,7 +15,21 @@ internal enum DeviceIcon { Keyboard, Mouse, Headset, Earbuds, Speaker, Gamepad, 
 /// Icon — значок, если он точнее типа (вкладыши, колонка) или его выбрал пользователь; иначе — по типу.
 /// </summary>
 internal sealed record DeviceBattery(string Id, string Name, DeviceKind Kind, int? Percent, ChargeState State, string? Badge = null,
-    DeviceIcon? Icon = null);
+    DeviceIcon? Icon = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public DateTime UpdatedUtc { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool Offline { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool Stale { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public DeviceOptions Options { get; init; } = DeviceOptions.Default;
+    [System.Text.Json.Serialization.JsonIgnore] public TimeSpan? Remaining { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? OriginalName { get; init; }
+    public string? Transport { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool Sleeping { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public int LowLevel { get; init; } = 20;
+    [System.Text.Json.Serialization.JsonIgnore] public int CriticalLevel { get; init; } = 10;
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsLow =>
+        Percent <= LowLevel && State is not (ChargeState.Charging or ChargeState.Full);
+}
 
 internal interface IBatteryProvider
 {

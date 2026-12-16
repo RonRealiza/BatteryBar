@@ -89,7 +89,7 @@ internal sealed class BatteryMonitor : IDisposable
                     {
                         // Одно и то же устройство может прийти дважды (по проводу и через ресивер) — оставляем первое.
                         if (!fresh.Add(d.Id)) continue;
-                        _lastSeen[d.Id] = (d, DateTime.UtcNow);
+                        _lastSeen[d.Id] = (d, d.UpdatedUtc == default ? DateTime.UtcNow : d.UpdatedUtc);
                         _owner[d.Id] = provider;
                         _misses[d.Id] = 0;
                     }
@@ -158,7 +158,13 @@ internal sealed class BatteryMonitor : IDisposable
                 || !(IsSticky(v.Device.Id) || ConnectionPairs.CanHaveWirelessCopy(v.Device.Id))
                 || !_lastSeen.Values.Any(o => ConnectionPairs.SameDevice(v.Device, o.Device)
                 && (fresh.Contains(o.Device.Id) || o.Seen > v.Seen)))
-            .Select(v => v.Device)
+            .Select(v =>
+            {
+                bool stale = !_owner.ContainsKey(v.Device.Id);
+                bool sleeping = stale || DateTime.UtcNow - v.Seen >= TimeSpan.FromMinutes(2);
+                return v.Device with { UpdatedUtc = v.Seen, Stale = stale, Sleeping = sleeping,
+                    State = sleeping ? ChargeState.Unknown : v.Device.State };
+            })
             .ToList();
 
     /// <summary>
@@ -182,7 +188,7 @@ internal sealed class BatteryMonitor : IDisposable
             // а статус зарядки оставляем от модуля Xbox (Bluetooth его не знает).
             if (d.Id.StartsWith("xbox:", StringComparison.Ordinal)
                 && fallbacks.FirstOrDefault(f => Same(f.Name, BaseName(d.Name))) is { Percent: { } btPercent })
-                result.Add(d with { Percent = btPercent });
+                result.Add(d with { Percent = btPercent, Transport = "Bluetooth" });
             else
                 result.Add(d);
         }

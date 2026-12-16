@@ -8,7 +8,8 @@ namespace BatteryBar.Providers;
 internal enum Family
 {
     Rongyuan, Sonix, SonixInfo, Asus, AsusSteps, AsusKeyboard, Incott, Split,
-    Glorious, Vgn, Keychron, Link, Mchose, Jabra, Jbl, Bragi, DriverCore, Quantum, Nari
+    Glorious, Vgn, Keychron, Link, Mchose, Jabra, Jbl, Bragi, DriverCore, Quantum, Nari,
+    R5Ultra, ViaDongle
 }
 
 internal sealed record Profile(Family Protocol, string Name, int Interface = -1, bool Cable = false)
@@ -155,6 +156,9 @@ internal sealed record Profile(Family Protocol, string Name, int Interface = -1,
             0x37B0_003A, 0x37B0_003C, 0x37B0_003E, 0x37B0_0040, 0x37B0_0042, 0x37B0_0044,
             0x37B0_0046, 0x37B0_0056);
         Register(new(Family.DriverCore, "DriverCore"), 0x373E_0022);
+        Register(new(Family.R5Ultra, "Attack Shark R5 Ultra"), 0x373E_0047);
+        Register(new(Family.R5Ultra, "Attack Shark R5 Ultra", Cable: true), 0x373E_0046);
+        Register(new(Family.ViaDongle, "VIA 2.4G", 1), 0x36B0_3002);
         Register(new(Family.DriverCore, "WLMOUSE"),
             0x36A7_A885, 0x36A7_A868, 0x36A7_A880, 0x36A7_A856, 0x36A7_A860, 0x36A7_A870,
             0x36A7_A878, 0x36A7_A883);
@@ -203,6 +207,8 @@ internal sealed record Profile(Family Protocol, string Name, int Interface = -1,
             Family.Jbl => feature is >= 2 and <= 512,
             Family.Bragi => page == 0xFF42 && duplex && input == 64,
             Family.DriverCore => page == 0xFFFF && feature == 65,
+            Family.R5Ultra => usage == 0xFFFF0000 && feature == 65 && input == 0 && output == 0,
+            Family.ViaDongle => usage == 0xFF600061 && duplex && input == 33 && feature == 0,
             Family.Quantum => page == 0xFF12 && feature is >= 11 and <= 512 && input is >= 16 and <= 512,
             Family.Nari => usage == 0xFF000001 && feature == 64,
             _ => false

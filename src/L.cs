@@ -23,6 +23,60 @@ public static class L
     };
 
     private static string T(string ru, string en) => En ? en : ru;
+    public static string Quick => T("Обзор заряда", "Battery overview");
+    public static string QuickClick => T("Левый клик в трее открывает обзор заряда", "Left-click a tray icon to open the overview");
+    public static string Alerts => T("Уведомления о заряде", "Battery notifications");
+    public static string AlertHint => T("При 20%, 10% и после зарядки. Пороги меняются в меню «…» у устройства. В полноэкранных играх уведомления приостанавливаются.",
+        "At 20%, 10% and after charging. Adjust thresholds in each device’s … menu. Notifications pause during full-screen games.");
+    public static string Sound => T("Звук уведомлений", "Notification sound");
+    public static string Sleeping => T("Возможно, спит · последний заряд", "Possibly asleep · last reading");
+    public static string Critical => T("Критический заряд", "Critical battery");
+    public static string Options => T("Настройки устройства", "Device settings");
+    public static string HideDevice => T("Скрыть устройство", "Hide device");
+    public static string HideSleeping => T("Скрывать во время сна", "Hide while asleep");
+    public static string Muted => T("Отключить уведомления устройства", "Mute this device");
+    public static string AlertFull => T("Сообщать о полной зарядке", "Notify when fully charged");
+    public static string Hidden => T("Скрыто", "Hidden");
+    public static string SaveOptions => T("Сохранить", "Save");
+    public static string LevelsHint => T("От 1 до 99%. Критический порог должен быть ниже первого.", "Use 1–99%. The critical threshold must be lower than the first.");
+    public static string KeepOffline => T("Оставлять отключённые полупрозрачными", "Dim disconnected devices instead of hiding");
+    public static string Inherit => T("Как в общих настройках", "Use global settings");
+    public static string PlacementTitle => T("Расположение", "Location");
+    public static string FormatTitle => T("Вид", "Format");
+    public static string OnlyIcon => T("Значок", "Icon");
+    public static string IconPercent => T("Значок и проценты", "Icon and percentage");
+    public static string DeviceColor => T("Цвет", "Color");
+    public static string ThemeColor => T("Цвет темы", "Theme color");
+    public static string PickColor => T("Выбрать…", "Choose…");
+    public static string Offline => T("Отключено", "Disconnected");
+    public static string Stale => T("Данные устарели", "Last known reading");
+    internal static string Detail(DeviceBattery d)
+    {
+        string radio = T("2,4 ГГц", "2.4 GHz");
+        string link = (d.Transport ?? d.Id.Split(':')[0]) switch
+        {
+            "bt" or "airpods" or "Bluetooth" => "Bluetooth",
+            "USB" or "lamzu-usb" or "compx-usb" => "USB",
+            "logi" => d.Id.EndsWith("|255", StringComparison.Ordinal) ? "USB" : radio,
+            "2.4" or "zh870" or "lamzu" or "compx" or "aula" or "akko" or "hyperx" or "g435" or "xenta" or "ajazz" or "mchose" or "nk" => radio,
+            _ => T("Тип связи неизвестен", "Connection unknown")
+        };
+        if (d.UpdatedUtc == default) return link;
+        int minutes = Math.Max(0, (int)(DateTime.UtcNow - d.UpdatedUtc).TotalMinutes);
+        string age = minutes == 0 ? T("только что", "just now") : T($"{minutes} мин назад", $"{minutes} min ago");
+        return link + " · " + T("обновлено ", "updated ") + age;
+    }
+    internal static string Estimate(TimeSpan t) => T(
+        $"Осталось ≈ {(int)t.TotalHours} ч {t.Minutes} мин", $"≈ {(int)t.TotalHours} h {t.Minutes} min left");
+    internal static string Status(DeviceBattery d) => d.Offline ? Offline : d.Stale ? Stale : d.Sleeping ? Sleeping : d.State switch
+    {
+        ChargeState.Charging => Charging,
+        ChargeState.Full => FullyCharged,
+        _ when d.Percent <= d.CriticalLevel => Critical,
+        _ when d.IsLow => LowBattery,
+        ChargeState.Unknown => T("Подключено", "Connected"),
+        _ => OnBattery
+    };
 
     // Общее
     public static string Charging => T("Заряжается", "Charging");
@@ -98,7 +152,7 @@ public static class L
     public static string PositionAfterApps => T("После приложений", "After apps");
     public static string PositionBeforeTray => T("Перед треем", "Before the tray");
     public static string ChargeTitle => T("Как показывать заряд", "Battery display");
-    public static string ChargeHint => T("Батарейка во время зарядки «наполняется», при 20% и ниже — красная", "The battery fills up while charging and turns red at 20% and below");
+    public static string ChargeHint => T("Батарейка заполняется при зарядке и краснеет при низком заряде", "The battery fills up while charging and turns red at the low threshold");
     public static string ChargePercent => T("Проценты", "Percentage");
     public static string ChargeBattery => T("Батарейка", "Battery");
     public static string ChargeBoth => T("Батарейка и проценты", "Battery and percentage");

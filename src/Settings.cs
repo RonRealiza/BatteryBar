@@ -37,6 +37,11 @@ internal sealed class Settings
 
     /// <summary>Скрыть значок самой программы в трее (настройки тогда открываются повторным запуском BatteryBar).</summary>
     public bool HideAppIcon { get; set; }
+    public bool AlertsEnabled { get; set; }
+    public bool AlertSound { get; set; }
+    public bool QuickClick { get; set; }
+    public Dictionary<string, DeviceOptions> Options { get; set; } = new();
+    public DeviceOptions For(string id) => Options.GetValueOrDefault(id) ?? DeviceOptions.Default;
 
     [JsonIgnore] public bool ShowOnTaskbar => Display != DisplayMode.Tray;
 

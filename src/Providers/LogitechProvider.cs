@@ -175,7 +175,7 @@ internal sealed class LogitechProvider : IBatteryProvider
                     }
                 }
 
-                result.Add(new DeviceBattery(id, info.Name, info.Kind, cached.Value.Percent, cached.Value.State));
+                result.Add(new DeviceBattery(id, info.Name, info.Kind, cached.Value.Percent, cached.Value.State) { UpdatedUtc = cached.Read });
             }
         }
     }

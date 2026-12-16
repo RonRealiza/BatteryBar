@@ -1,6 +1,6 @@
-# Каталог USB-устройств BatteryBar 0.4.0
+# Каталог USB-устройств BatteryBar 0.4.4
 
-В таблице перечислены 295 уникальных пар VID/PID нового модуля. Все профили экспериментальные. Один приёмник может работать с несколькими моделями, а подключение одного устройства по кабелю и по радио часто даёт разные идентификаторы. Остальные модули BatteryBar продолжают работать отдельно.
+В таблице перечислены 298 уникальных пар VID/PID нового модуля. Все профили экспериментальные. Один приёмник может работать с несколькими моделями, а подключение одного устройства по кабелю и по радио часто даёт разные идентификаторы. Остальные модули BatteryBar продолжают работать отдельно.
 
 Чтобы проверить совместимость, найдите VID/PID из отчёта BatteryBar в таблице. Дополнительно должны совпасть интерфейс, назначение HID-коллекции и размеры отчётов из [Profile.cs](../src/Providers/Profile.cs). Если устройство не отвечает, укажите версию программы, модель и способ подключения в [отчёте](https://github.com/RonRealiza/BatteryBar/issues/new/choose). Для проверки дайте программе до минуты после включения устройства.
 
@@ -25,6 +25,8 @@
 | JBL Quantum · HID V1 | 5 | `0ECB` → `205C`, `2069`, `206B`, `2088`, `2115` |
 | Corsair Bragi · первое сопряжённое устройство гарнитурного приёмника | 8 | `1B1C` → `0A3D`, `0A3E`, `0A42`, `0A62`, `0A64`, `0A6B`, `0A97`, `2A08` |
 | LAMZU, WLMOUSE, Hitscan и DriverCore · мыши | 55 | `3770` → `0136`, `0194`, `0300`<br>`37B0` → `0003`, `0005`, `0007`, `0009`, `000B`, `000D`, `000E`, `000F`, `0010`, `0011`, `0013`, `0015`, `0017`, `0019`, `001B`, `001C`, `001E`, `001F`, `0021`, `0023`, `0025`, `0027`, `0028`, `002A`, `002B`, `002C`, `002E`, `0030`, `0032`, `003A`, `003B`, `003C`, `003E`, `003F`, `0040`, `0042`, `0044`, `0046`, `0048`, `0050`, `0052`, `0054`, `0056`<br>`373E` → `0022`<br>`36A7` → `A856`, `A860`, `A868`, `A870`, `A878`, `A880`, `A883`, `A885` |
+| Attack Shark R5 Ultra, кабель и приёмник | 2 | `373E` → `0046`, `0047` |
+| VIA, чтение значения 7 на канале 0 | 1 | `36B0` → `3002` |
 | JBL Quantum · HID V3 | 14 | `0ECB` → `2125`, `2126`, `2127`, `2128`, `213B`, `213D`, `213E`, `2140`, `218D`, `218E`, `219A`, `219B`, `21A7`, `21A9` |
 | Razer Nari, Barracuda X 2021 и BlackShark V2 Pro | 4 | `1532` → `051C`, `051E`, `0528`, `0536` |
 
@@ -42,6 +44,8 @@
 [Обработчики](../src/Providers/FamilyProvider.cs) и [разбор ответов](../src/Providers/BatteryReports.cs) написаны для BatteryBar по открытым описаниям форматов HID. Для исходных проектов зафиксированы версии, по которым сверялись данные.
 
 - [BatteryTray](https://github.com/qu1ncky/BatteryTray/blob/0d0cb99209a38fb96aaddb406ffbb043af733a2e/src/providers/rongyuan.rs) — идентификаторы Rongyuan и поля двух слотов. [Уведомление MIT](BatteryTray-LICENSE.txt).
+- [Профиль R5 Ultra](https://github.com/maxboeer/attackshark-battery-bridge/blob/2d77aeb5cd8a9fa3408416200cc86de61221f145/src/attackshark_battery_bridge/profiles/attack_shark_r5_ultra.toml) — формат ответа и повторное чтение.
+- [Приёмник 36B0:3002](https://github.com/maoleng/Wireless-Device-Battery-Monitor/blob/22e3e8528f8415e656d4ef7830213a7c4ec0b594/src/drivers/via_dongle.cpp) — только запрос VIA. Совместимость с Cidoo QK75 требует проверки. Прошивки PMO Hub используют другой протокол.
 - [Wireless Device Battery Monitor](https://github.com/ferloom/Wireless-Device-Battery-Monitor/tree/7295aaab8aefa655caa8b247e2269fdd315baeff/src/drivers) — сверка идентификаторов, вариантов подключения, команд чтения и полей ответов по семействам.
 - [HaloBattery](https://github.com/HeyOkay/HaloBattery/blob/3c325277767f73c5fe8ed639d0428bb901940454/docs/protocols.md) — описание протоколов ASUS, CompX, Glorious, Keychron и ограничений на опрос.
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl/tree/00b117333f12d641a07a963aa4c21564945c835a/lib/devices) — формат сообщений Jabra GNP и гарнитур Corsair.

@@ -22,6 +22,16 @@ internal static class BatteryReports
     {
         switch (protocol)
         {
+            case Family.ViaDongle:
+                // VIA custom-get, channel 0, value 7. A request echo has a zero payload.
+                return r.Length == 33 && r is [0, 8, 0, 7, >= 1 and <= 100, ..] ? new(r[4]) : null;
+            case Family.R5Ultra:
+                if (r.Length != 65 || r is not [0, 0xA1, 0, 2, 2, 0, 0x83, 0 or 1, <= 100, ..])
+                    return null;
+                if (id == 0x373E0047)
+                    return r[8] == 0 ? null : new(r[8], ChargeState.Discharging);
+                return r[7] == 1 ? new(r[8], ChargeState.Charging)
+                    : new(r[8], r[8] == 100 ? ChargeState.Full : ChargeState.Discharging);
             case Family.Sonix:
                 return r is [0, 0x20, 1, 0, >= 1 and <= 100, ..] ? new(r[4]) : null;
             case Family.SonixInfo:
@@ -115,7 +125,8 @@ internal static class BatteryReports
             Family.Asus or Family.AsusSteps => [0, 0x12, 7],
             Family.AsusKeyboard => [0, 0x12, 1],
             Family.Split => [8, 4],
-            Family.Glorious or Family.DriverCore => [0, 0, 0, 2, 2, 0, 0x83],
+            Family.Glorious or Family.DriverCore or Family.R5Ultra => [0, 0, 0, 2, 2, 0, 0x83],
+            Family.ViaDongle => [0, 8, 0, 7],
             Family.Quantum => [0x88, 0, 0xDD, 1, 0, 1, 0, 2, 0, 13, 0],
             Family.Nari => [255, 10, 0, 253, 4, 18, 241, 2, 5],
             Family.Vgn or Family.Keychron => [0xB3, 6],

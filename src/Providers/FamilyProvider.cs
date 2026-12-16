@@ -65,12 +65,14 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
                 string product;
                 try { product = dev.GetProductName()?.Trim() ?? ""; }
                 catch (IOException) { product = ""; }
+                // ZH870 has its own polling and charge smoothing. Other SONiX models share its USB ID.
+                if (ZornherProvider.SupportsProduct(id, product)) continue;
                 // The exact AJAZZ variant has a different feature report ID in ReceiverProvider.
                 if (id == 0x3151402D && product.Equals("AJAZZ 2.4G 8K", StringComparison.OrdinalIgnoreCase)) continue;
                 var protocol = p.Protocol;
                 string name = protocol is Family.Asus or Family.AsusSteps or Family.AsusKeyboard or
-                    Family.Jbl or Family.Glorious or Family.Quantum or Family.Nari || product.Length == 0 ? p.Name : product;
-                string key = protocol is Family.Asus or Family.AsusSteps or Family.Split or Family.Quantum or Family.Glorious
+                    Family.Jbl or Family.Glorious or Family.Quantum or Family.Nari or Family.R5Ultra || product.Length == 0 ? p.Name : product;
+                string key = protocol is Family.Asus or Family.AsusSteps or Family.Split or Family.Quantum or Family.Glorious or Family.R5Ultra
                     ? $"family:{protocol}:{p.Name}" : $"family:{id:X8}";
                 if (result.Any(r => r.Id == key)) continue;
                 if (protocol == Family.Incott)
@@ -95,6 +97,9 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
                             result.Add(new(key, name, Kind(protocol), s.Percent, s.State));
                     }
                 }
+                for (int i = before; i < result.Count; i++)
+                    if (p.Cable || protocol is Family.R5Ultra or Family.Sonix or Family.ViaDongle)
+                        result[i] = result[i] with { Transport = p.Cable ? "USB" : "2.4" };
                 if (before == result.Count)
                 {
                     if (_silent.Add(id)) Log.Write($"{protocol} {id:X8}: no valid battery reply");
@@ -138,7 +143,7 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
 
     internal static DeviceKind Kind(Family f) => f switch
     {
-        Family.Sonix or Family.SonixInfo or Family.AsusKeyboard => DeviceKind.Keyboard,
+        Family.Sonix or Family.SonixInfo or Family.AsusKeyboard or Family.ViaDongle => DeviceKind.Keyboard,
         Family.Jabra or Family.Jbl or Family.Bragi or Family.Nari or Family.Quantum => DeviceKind.Headset,
         _ => DeviceKind.Mouse
     };
@@ -215,6 +220,9 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
             case Family.Quantum:
                 stream.SetFeature(BatteryReports.Request(f, feature));
                 return Listen(800);
+            case Family.R5Ultra:
+                stream.SetFeature(BatteryReports.Request(f, feature));
+                return ReadR5(() => { Thread.Sleep(20); return Feature(stream, feature, 0); }, Id(d));
             case Family.Nari:
             case Family.DriverCore:
             case Family.Glorious:
@@ -241,8 +249,9 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
                 stream.Write(BatteryReports.Request(f, size));
                 var level = Listen();
                 return level == null && Id(d) is 0x0C45FEFE or 0x05AC024F ? Info(stream, size) : level;
+            case Family.ViaDongle:
             case Family.Bragi:
-                // Reply omits the property ID. Require two identical battery values.
+                // Require two matching readings on shared dongles and untagged Bragi replies.
                 var packet = BatteryReports.Request(f, size);
                 stream.Write(packet);
                 if (Listen() is not { } first) return null;
@@ -252,6 +261,18 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
                 stream.Write(BatteryReports.Request(f, size, seq));
                 return Listen();
         }
+    }
+
+    internal static Reading? ReadR5(Func<byte[]> get, uint id)
+    {
+        // A3 means the receiver is still waiting for the mouse. Do not resend the request.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var reply = get();
+            if (reply is not [0, 0xA3, 2, 2, 0, 0x83, 0, ..])
+                return BatteryReports.Parse(Family.R5Ultra, reply, id);
+        }
+        return null;
     }
 
     private static Reading? Info(HidStream stream, int size)

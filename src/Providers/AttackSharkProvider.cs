@@ -33,7 +33,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                     break;
                 }
                 if (n <= 0) break;
-                confirmed = _confirmation.Accept(frame.AsSpan(0, n));
+                confirmed = _confirmation.Accept(frame.AsSpan(0, n)) ?? confirmed;
                 if (Environment.TickCount64 >= _nextLog && Diagnostic(frame.AsSpan(0, n)) is { } info)
                 {
                     Log.Write(info);
@@ -63,6 +63,8 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 
         public DeviceBattery? Accept(ReadOnlySpan<byte> frame)
         {
+            // Non-battery events can be interleaved with two matching broadcasts.
+            if (frame is [3, _, not 0x40, _, _]) return null;
             if (frame is not [3, var marker, 0x40, 1 or 2 or 3, >= 1 and <= 100] ||
                 (_model == null && (marker != 0x24 || frame[3] != 1)))
             {

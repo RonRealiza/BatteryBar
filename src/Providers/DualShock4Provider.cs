@@ -41,7 +41,8 @@ internal sealed class DualShock4Provider : IBatteryProvider
             string suffix = found.Count > 1 ? $"{i + 1}" : "";
             var (percent, state) = Decode(status);
             result.Add(new DeviceBattery($"ds4:{dev.DevicePath}", "DualShock 4" + (suffix.Length > 0 ? $" {suffix}" : ""),
-                DeviceKind.Gamepad, percent, state, $"PS4{suffix}"));
+                DeviceKind.Gamepad, percent, state, $"PS4{suffix}")
+                { Transport = dev.GetMaxInputReportLength() > 64 ? "Bluetooth" : "USB" });
         }
         return result;
     }

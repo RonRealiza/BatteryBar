@@ -27,6 +27,10 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     private readonly Icon _icon;
     private readonly Icon _iconWithDot; // с красной точкой — есть обновление
     private SettingsWindow? _settingsWindow;
+    private BatteryPanel? _overview, _notice;
+    private readonly Dictionary<string, DischargeEstimate> _estimates = new();
+    private readonly Dictionary<string, BatteryAlerts> _alerts = new();
+    private List<DeviceBattery> VisibleDevices() => _devices.Where(d => _settings.For(d.Id).Visible(d)).ToList();
     private readonly BatteryMonitor _monitor;
     private readonly System.Windows.Forms.Timer _topmostTimer;
     private readonly Thread _layoutThread;
@@ -68,6 +72,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         _iconWithDot = CreateTrayIcon(withDot: true);
 
         var menu = _menu = new TrayMenu();
+        menu.Add(() => L.Quick, "\uE83F", ShowOverview);
         menu.Add(() => L.MenuSettings, "", OpenSettings);
         menu.Add(() => L.MenuRefresh, "", () => _monitor!.RefreshNow());
         menu.Add(() => L.MenuInstallUpdate(_updater!.Available!.Version), "", () =>
@@ -84,10 +89,10 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             Text = "BatteryBar",
             Visible = !_settings.HideAppIcon,
         };
-        _deviceTray = new DeviceTrayIcons(menu, OpenSettings);
+        _deviceTray = new DeviceTrayIcons(menu, TrayClick);
         _tray.MouseClick += (_, e) =>
         {
-            if (e.Button == MouseButtons.Left) OpenSettings();
+            if (e.Button == MouseButtons.Left) TrayClick();
             else if (e.Button == MouseButtons.Right) menu.Show();
         };
 
@@ -117,8 +122,23 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         _monitor.Updated += devices => _ui.Post(_ =>
         {
             if (_stopped) return;
-            _polled = devices;
-            _devices = Ordered(devices);
+            var current = new List<DeviceBattery>();
+            foreach (var d in devices)
+            {
+                if (!_estimates.TryGetValue(d.Id, out var estimate)) _estimates[d.Id] = estimate = new();
+                current.Add(d with { Remaining = estimate.Observe(d) });
+            }
+            foreach (var old in _polled.Where(o => !devices.Any(d => d.Id == o.Id)))
+            {
+                _estimates.Remove(old.Id);
+                if (!_settings.For(old.Id).KeepOffline || devices.Any(d =>
+                    (ConnectionPairs.CanHaveWirelessCopy(old.Id) || ConnectionPairs.CanHaveWirelessCopy(d.Id))
+                    && ConnectionPairs.SameDevice(old, d))) continue;
+                current.Add(old with { Offline = true, Sleeping = true, State = ChargeState.Unknown, Remaining = null });
+            }
+            _polled = current;
+            _devices = Ordered(current);
+            NotifyChanges();
             UpdateTooltip();
             Redraw();
             DevicesChanged?.Invoke();
@@ -163,6 +183,47 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         Log.Write("started");
     }
 
+    private void TrayClick()
+    {
+        if (_settings.QuickClick) ShowOverview();
+        else OpenSettings();
+    }
+
+    private void ShowOverview()
+    {
+        if (_overview != null) { _overview.Activate(); return; }
+        _notice?.Close();
+        var panel = _overview = new BatteryPanel(OpenSettings, _monitor.RefreshNow);
+        panel.Closed += (_, _) => _overview = null;
+        panel.UpdateRows(VisibleDevices());
+        System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(panel);
+        panel.Show();
+        panel.Activate();
+    }
+
+    private void NotifyChanges()
+    {
+        if (!_settings.AlertsEnabled) return;
+        bool allowed = _overview == null && BatteryPanel.CanNotify();
+        var messages = new List<DeviceBattery>();
+        foreach (var d in VisibleDevices())
+        {
+            var options = _settings.For(d.Id);
+            if (options.Muted) continue;
+            if (!_alerts.TryGetValue(d.Id, out var alerts)) _alerts[d.Id] = alerts = new();
+            var kind = alerts.Observe(d, allowed);
+            if (kind == AlertKind.Full && options.NotifyFull) messages.Add(d with { State = ChargeState.Full });
+            if (kind is AlertKind.Low or AlertKind.Critical) messages.Add(d);
+        }
+        if (messages.Count == 0) return;
+        _notice?.Close();
+        var panel = _notice = new BatteryPanel();
+        panel.Closed += (_, _) => _notice = null;
+        panel.UpdateRows(messages);
+        panel.Show();
+        if (_settings.AlertSound) System.Media.SystemSounds.Asterisk.Play();
+    }
+
     private void LayoutLoop()
     {
         while (!_stopped)
@@ -203,9 +264,9 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     private List<DeviceBattery> Ordered(IReadOnlyList<DeviceBattery> devices)
     {
         var order = _settings.DeviceOrder;
-        return devices.Select((d, i) => (d, i))
+        return devices.Select((d, i) => (d: _settings.For(d.Id).Apply(d), i))
             .OrderBy(x => order.IndexOf(x.d.Id) is var k && k >= 0 ? k : order.Count + x.i)
-            .Select(x => _settings.CustomNames.TryGetValue(x.d.Id, out var name) ? x.d with { Name = name } : x.d)
+            .Select(x => _settings.CustomNames.TryGetValue(x.d.Id, out var name) ? x.d with { Name = name, OriginalName = x.d.Name } : x.d)
             .Select(d => _settings.CustomIcons.TryGetValue(d.Id, out var icon) ? d with { Icon = icon } : d)
             .ToList();
     }
@@ -247,8 +308,15 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
 
     private void Redraw()
     {
-        bool rendered = false;
-        var shown = _settings.ShowOnTaskbar ? _settings.Filter(_layouts) : new List<TaskbarLayout>();
+        var visible = VisibleDevices();
+        _overview?.UpdateRows(visible);
+        var rendered = new HashSet<string>();
+        var layouts = _layouts;
+        var defaults = _settings.Filter(layouts);
+        var taskbar = visible.Where(d => d.Options.OnTaskbar(_settings.ShowOnTaskbar)).ToList();
+        var groups = layouts.ToDictionary(l => l.Handle, l =>
+            taskbar.Where(d => d.Options.OnMonitor(l.Monitor, defaults.Contains(l))).ToList());
+        var shown = layouts.Where(l => groups[l.Handle].Count > 0).ToList();
         var wanted = shown.Select(l => l.Handle).ToHashSet();
 
         foreach (var handle in _overlays.Keys.Where(h => !wanted.Contains(h)).ToList())
@@ -267,11 +335,12 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
                     if (overlay is { IsDisposed: false }) overlay.Dispose();
                     overlay = CreateOverlay();
                     overlay.Reordered += SetDeviceOrder;
+                    overlay.OverviewRequested += ShowOverview;
                     _overlays[layout.Handle] = overlay;
                 }
-                overlay.Render(_devices, layout.Place(_settings.Position, _settings.EdgeOffset),
+                overlay.Render(groups[layout.Handle], layout.Place(_settings.Position, _settings.EdgeOffset),
                     new OverlayStyle(_settings.Separator, _settings.Charge, _settings.IconScale / 100f));
-                rendered |= overlay.IsPresented;
+                if (overlay.IsPresented) rendered.UnionWith(groups[layout.Handle].Select(d => d.Id));
             }
             catch (Exception ex)
             {
@@ -280,8 +349,9 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         }
         try
         {
-            bool tray = TaskbarCompatibility.NeedsTray(_settings.ShowInTray, _settings.ShowOnTaskbar, rendered);
-            _deviceTray.Update(tray ? _devices : Array.Empty<DeviceBattery>());
+            _deviceTray.Update(visible.Where(d => TaskbarCompatibility.NeedsTray(
+                d.Options.InTray(_settings.ShowInTray), d.Options.OnTaskbar(_settings.ShowOnTaskbar),
+                rendered.Contains(d.Id))).ToList());
         }
         catch (Exception ex) { Log.Error("tray icons", ex); }
     }
@@ -359,6 +429,9 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         _settings.Save();
         Log.Write($"settings: display={_settings.Display} monitors={_settings.Monitors} {string.Join(",", _settings.SelectedMonitors)} hideIcon={_settings.HideAppIcon} separator={_settings.Separator} position={_settings.Position} offset={_settings.EdgeOffset} charge={_settings.Charge} scale={_settings.IconScale}");
         _tray.Visible = !_settings.HideAppIcon;
+        _devices = Ordered(_polled);
+        UpdateTooltip();
+        if (!_settings.AlertsEnabled) { _notice?.Close(); _alerts.Clear(); }
         Redraw();
     }
 
@@ -399,20 +472,13 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
 
     private void UpdateTooltip()
     {
-        string text = _devices.Count == 0
+        var visible = VisibleDevices();
+        string text = visible.Count == 0
             ? L.NoDevicesTooltip
-            : string.Join("\n", _devices.Select(d =>
-                $"{d.Name}: {(d.Percent is { } p ? p + "%" : "?")}{StateSuffix(d.State)}"));
+            : string.Join("\n", visible.Select(DeviceTrayIcons.Tooltip));
         // NotifyIcon.Text ограничен 127 символами.
         _tray.Text = text.Length > 127 ? text[..127] : text;
     }
-
-    private static string StateSuffix(ChargeState state) => state switch
-    {
-        ChargeState.Charging => L.ChargingSuffix,
-        ChargeState.Full => L.FullSuffix,
-        _ => "",
-    };
 
     /// <summary>Иконка приложения из ресурсов, в размере маленьких иконок трея для текущего масштаба.</summary>
     /// <param name="withDot">Добавить красную точку в правый верхний угол — вышла новая версия.</param>
@@ -459,6 +525,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     protected override void ExitThreadCore()
     {
         _stopped = true;
+        _overview?.Close();
+        _notice?.Close();
         _monitor.Dispose();
         _topmostTimer.Dispose();
         _updateTimer.Dispose();

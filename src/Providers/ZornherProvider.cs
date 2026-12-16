@@ -139,13 +139,17 @@ internal sealed class ZornherProvider : IBatteryProvider
     /// Код 05AC:024F выдают многие китайские клавиатуры, и чужой модели наша команда 0x20 может значить что угодно.
     /// Поэтому шлём её только устройству, которое само называет себя ZH870.
     /// </summary>
+    internal static bool SupportsProduct(uint id, string? product) =>
+        id == ((uint)VendorId << 16 | ProductId) &&
+        product?.Contains("ZH870", StringComparison.OrdinalIgnoreCase) == true;
+
     private static bool IsVendorInterface(HidDevice d)
     {
         if (!d.DevicePath.Contains("mi_03", StringComparison.OrdinalIgnoreCase)) return false;
         try
         {
             return d.GetMaxOutputReportLength() == PacketLength && d.GetMaxInputReportLength() == PacketLength
-                && d.GetProductName().Contains("ZH870", StringComparison.OrdinalIgnoreCase);
+                && SupportsProduct((uint)d.VendorID << 16 | (ushort)d.ProductID, d.GetProductName());
         }
         catch
         {

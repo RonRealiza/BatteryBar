@@ -96,6 +96,8 @@
                                           Stretch="Uniform" Height="15" VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding PercentText}" FontSize="20" FontWeight="SemiBold"
                                                Foreground="{Binding PercentBrush}" />
+                                    <Button Content="…" ToolTip="{x:Static local:L.Options}" AutomationProperties.Name="{x:Static local:L.Options}"
+                                            Margin="10,0,0,0" Padding="8,2" Click="Options_Click" />
                                     <!-- Ручка: только за неё строку можно перетащить, чтобы поменять порядок устройств.
                                          Прозрачный фон — чтобы вся зона вокруг значка ловила мышь. -->
                                     <Border Tag="DragHandle" Background="Transparent" Cursor="SizeNS" Margin="10,-14,-16,-14"
@@ -119,6 +121,14 @@
             <Border x:Name="NoDevicesCard" Style="{StaticResource Card}">
                 <TextBlock Style="{StaticResource Secondary}" FontSize="13"
                            Text="{x:Static local:L.NoDevices}" />
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <CheckBox x:Name="AlertsCheck" Content="{x:Static local:L.Alerts}" Click="Alerts_Click" />
+                    <TextBlock Text="{x:Static local:L.AlertHint}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="30,2,0,6"/>
+                    <CheckBox x:Name="SoundCheck" Margin="30,0,0,6" Content="{x:Static local:L.Sound}" Click="Alerts_Click"/>
+                    <CheckBox x:Name="QuickCheck" Content="{x:Static local:L.QuickClick}" Click="Alerts_Click"/>
+                </StackPanel>
             </Border>
             <!-- Карточка-кнопка с мягким красноватым оттенком: выделяется, но не кричит. -->
             <Border Cursor="Hand" MouseLeftButtonUp="ReportDevice_Click">

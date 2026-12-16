@@ -159,10 +159,11 @@ internal sealed class OverlayWindow : Form
                 string text = d.Percent is { } p ? $"{p}%" : "—";
                 float textW = Width(text, textFont);
                 // С батарейкой молния не нужна: зарядку показывают бегущие деления.
-                float boltW = style.Charge == ChargeDisplay.Percent && d.State == ChargeState.Charging
+                var charge = d.Options.Format == DeviceFormat.Default ? style.Charge : ChargeDisplay.Percent;
+                float boltW = charge == ChargeDisplay.Percent && d.State == ChargeState.Charging
                     ? boltH * DeviceIcons.BoltAspect + 2 * s : 0;
                 float batteryW = batteryH * BatteryAspect;
-                float contentW = style.Charge switch
+                float contentW = d.Options.Format == DeviceFormat.Icon ? 0 : charge switch
                 {
                     ChargeDisplay.Battery => batteryW,
                     ChargeDisplay.Both => batteryW + 5 * s + textW,
@@ -171,8 +172,8 @@ internal sealed class OverlayWindow : Form
                 measured.Add(new Item(
                     d,
                     text,
-                    iconSize,
-                    d.Badge is { Length: > 0 } badge ? Width(badge, badgeFont) + 2 * s : 0,
+                    d.Options.Format == DeviceFormat.Percent ? 0 : iconSize,
+                    d.Options.Format != DeviceFormat.Percent && d.Badge is { Length: > 0 } badge ? Width(badge, badgeFont) + 2 * s : 0,
                     textW,
                     boltW,
                     contentW));
@@ -195,8 +196,8 @@ internal sealed class OverlayWindow : Form
 
         // Длина устройства вдоль панели: у горизонтальной — ширина строки, у вертикальной — две строки.
         var lengths = measured.Select(it => layout.Vertical
-            ? (VIconRow + VTextRow) * s
-            : it.IconW + (it.BadgeW > 0 ? it.BadgeW + 1 * s : 0) + 5 * s + it.ContentW).ToList();
+            ? ((it.IconW > 0 ? VIconRow : 0) + (it.ContentW > 0 ? VTextRow : 0)) * s
+            : it.IconW + (it.BadgeW > 0 ? it.BadgeW + 1 * s : 0) + (it.IconW > 0 && it.ContentW > 0 ? 5 * s : 0) + it.ContentW).ToList();
         float moreLen = layout.Vertical ? VMoreRow * s : moreW;
         float avail = layout.SlotEnd - layout.SlotStart - 2 * Pad * s;
 
@@ -341,7 +342,8 @@ internal sealed class OverlayWindow : Form
     /// <summary>ContentW — ширина того, что справа от значка: процент с молнией, батарейка или батарейка с процентом.</summary>
     private sealed record Item(DeviceBattery Dev, string Text, float IconW, float BadgeW, float TextW, float BoltW, float ContentW)
     {
-        public bool IsLow => Dev.Percent is <= 20 && Dev.State != ChargeState.Charging;
+        public Color Ink(Palette c) => Dev.IsLow ? c.Low :
+            Dev.Options.ColorRgb is int rgb ? Color.FromArgb(rgb | unchecked((int)0xff000000)) : c.Fg;
     }
 
     private sealed record Fonts(float IconSize, float BoltH, Font Text, Font Badge, StringFormat Format, float BatteryH);
@@ -459,7 +461,7 @@ internal sealed class OverlayWindow : Form
     {
         if (slot.Opacity <= 0) return;
         float at = slot.Pos ?? slot.Target;
-        if (slot.Item != null)
+        if (slot.Item != null || slot.More != null)
         {
             // Почти невидимая подложка: без неё клик между пикселями значка и текста ушёл бы панели задач.
             using var hit = new SolidBrush(Color.FromArgb(1, 0, 0, 0));
@@ -578,6 +580,7 @@ internal sealed class OverlayWindow : Form
 
     /// <summary>Пользователь перетащил значок: новый порядок Id видимых устройств.</summary>
     public event Action<IReadOnlyList<string>>? Reordered;
+    public event Action? OverviewRequested;
 
     private float Along(MouseEventArgs e) => _scene?.Layout.Vertical == true ? e.Y : e.X;
 
@@ -587,7 +590,13 @@ internal sealed class OverlayWindow : Form
         if (e.Button != MouseButtons.Left) return;
         float at = Along(e);
         var slot = _slots.FirstOrDefault(sl => sl.Item != null && !sl.Leaving && sl.Pos is { } p && at >= p && at <= p + sl.Length);
-        if (slot == null) return;
+        Hover(null);
+        if (slot == null)
+        {
+            if (_slots.Any(sl => sl.More != null && !sl.Leaving && sl.Pos is { } p && at >= p && at <= p + sl.Length))
+                OverviewRequested?.Invoke();
+            return;
+        }
         _drag = new DragState(slot, at - slot.Pos!.Value, at);
         _grabSlot = slot;
         Capture = true;
@@ -648,10 +657,8 @@ internal sealed class OverlayWindow : Form
         base.OnMouseMove(e);
         if (_drag == null)
         {
-            // Подсказка нужна там, где числа нет, — у вида «Батарейка».
             float a = Along(e);
-            Hover(_scene?.Charge != ChargeDisplay.Battery ? null
-                : _slots.FirstOrDefault(sl => sl.Item != null && !sl.Leaving && sl.Pos is { } p && a >= p && a <= p + sl.Length));
+            Hover(_slots.FirstOrDefault(sl => sl.Item != null && !sl.Leaving && sl.Pos is { } p && a >= p && a <= p + sl.Length));
             return;
         }
         Hover(null);
@@ -695,7 +702,12 @@ internal sealed class OverlayWindow : Form
         Capture = false;
         Cursor = Cursors.Default;
         EnsureFrames();
-        if (!d.Started) return;
+        if (!d.Started)
+        {
+            if (e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location))
+                OverviewRequested?.Invoke();
+            return;
+        }
         // Значок доезжает до своего нового места, порядок сохраняет приложение.
         EnsureFrames();
         Reordered?.Invoke(_slots.Where(sl => sl.Item != null && !sl.Leaving).Select(sl => sl.Key).ToList());
@@ -705,7 +717,7 @@ internal sealed class OverlayWindow : Form
     {
         base.OnMouseCaptureChanged(e);
         // Захват мыши отобрали (Alt+Tab, всплывающее окно) — отпускаем значок там, где он есть.
-        if (_drag != null && !Capture) OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, 0, 0, 0));
+        if (_drag != null && !Capture) OnMouseUp(new MouseEventArgs(MouseButtons.None, 0, 0, 0, 0));
     }
 
     /// <summary>
@@ -732,7 +744,7 @@ internal sealed class OverlayWindow : Form
     /// <summary>Горизонтальная панель: значок, подпись, процент, молния — в строку.</summary>
     private void DrawHorizontal(Graphics g, Slot slot, float x, int height, Scene sc)
     {
-        float s = sc.S, a = slot.Opacity;
+        float s = sc.S, a = slot.Opacity * (slot.Item?.Dev.Sleeping == true ? .5f : 1f);
         var c = sc.Colors;
         var f = sc.Fonts;
         if (slot.Item is not { } it)
@@ -742,17 +754,18 @@ internal sealed class OverlayWindow : Form
             return;
         }
 
-        using var brush = new SolidBrush(Fade(it.IsLow ? c.Low : c.Fg, a));
-        DeviceIcons.Draw(g, it.Dev, x, (height - f.IconSize) / 2f, f.IconSize, brush);
+        using var brush = new SolidBrush(Fade(it.Ink(c), a));
+        if (it.IconW > 0) DeviceIcons.Draw(g, it.Dev, x, (height - f.IconSize) / 2f, f.IconSize, brush);
         float cx = x + it.IconW;
         if (it.BadgeW > 0)
         {
-            using var badgeBrush = new SolidBrush(Fade(Color.FromArgb(190, it.IsLow ? c.Low : c.Fg), a));
+            using var badgeBrush = new SolidBrush(Fade(Color.FromArgb(190, it.Ink(c)), a));
             DrawCentered(g, it.Dev.Badge!, f.Badge, badgeBrush, cx + 3 * s, height, f.Format);
             cx += it.BadgeW + 1 * s;
         }
-        cx += 5 * s;
-        if (sc.Charge != ChargeDisplay.Percent)
+        if (it.ContentW == 0) return;
+        if (it.IconW > 0) cx += 5 * s;
+        if (it.Dev.Options.Format == DeviceFormat.Default && sc.Charge != ChargeDisplay.Percent)
         {
             DrawBattery(g, it, cx, height / 2f, sc, a);
             if (sc.Charge == ChargeDisplay.Battery) return;
@@ -775,8 +788,8 @@ internal sealed class OverlayWindow : Form
         float s = sc.S, h = sc.Fonts.BatteryH, w = h * BatteryAspect;
         var c = sc.Colors;
         bool charging = it.Dev.State == ChargeState.Charging;
-        var outline = Fade(it.IsLow ? c.Low : c.Fg, opacity);
-        var fill = Fade(charging ? c.Charge : it.IsLow ? c.Low : c.Fg, opacity);
+        var outline = Fade(it.Ink(c), opacity);
+        var fill = Fade(charging ? c.Charge : it.Ink(c), opacity);
 
         float capH = Math.Max(1.5f, h * 0.11f), stroke = Math.Max(1f, 1.3f * s);
         float top = centerY - h / 2, bodyTop = top + capH;
@@ -810,7 +823,7 @@ internal sealed class OverlayWindow : Form
     /// <summary>Вертикальная панель (сбоку): у каждого устройства две строки — значок с подписью и процент.</summary>
     private void DrawVertical(Graphics g, Slot slot, float y, int width, Scene sc)
     {
-        float s = sc.S, a = slot.Opacity;
+        float s = sc.S, a = slot.Opacity * (slot.Item?.Dev.Sleeping == true ? .5f : 1f);
         float iconRow = VIconRow * s, textRow = VTextRow * s;
         var c = sc.Colors;
         var f = sc.Fonts;
@@ -822,22 +835,24 @@ internal sealed class OverlayWindow : Form
             return;
         }
 
-        using var brush = new SolidBrush(Fade(it.IsLow ? c.Low : c.Fg, a));
+        using var brush = new SolidBrush(Fade(it.Ink(c), a));
 
         // Строка 1: значок (+ подпись PS/XB), по центру панели.
+        if (it.IconW == 0) iconRow = 0;
         float row1 = it.IconW + it.BadgeW;
         float x1 = (width - row1) / 2f;
-        DeviceIcons.Draw(g, it.Dev, x1, y + (iconRow - f.IconSize) / 2f, f.IconSize, brush);
+        if (it.IconW > 0) DeviceIcons.Draw(g, it.Dev, x1, y + (iconRow - f.IconSize) / 2f, f.IconSize, brush);
         if (it.BadgeW > 0)
         {
-            using var badgeBrush = new SolidBrush(Fade(Color.FromArgb(190, it.IsLow ? c.Low : c.Fg), a));
+            using var badgeBrush = new SolidBrush(Fade(Color.FromArgb(190, it.Ink(c)), a));
             DrawInRow(g, it.Dev.Badge!, f.Badge, badgeBrush, x1 + it.IconW + 2 * s, y, iconRow, f.Format);
         }
 
         // Строка 2: процент (+ молния), батарейка или батарейка с процентом — по центру панели.
+        if (it.ContentW == 0) return;
         float row2 = it.ContentW;
         float x2 = (width - row2) / 2f;
-        if (sc.Charge != ChargeDisplay.Percent)
+        if (it.Dev.Options.Format == DeviceFormat.Default && sc.Charge != ChargeDisplay.Percent)
         {
             DrawBattery(g, it, x2, y + iconRow + textRow / 2, sc, a);
             if (sc.Charge == ChargeDisplay.Battery) return;

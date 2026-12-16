@@ -86,7 +86,36 @@ Check(ReceiverLink.Value(replyX, 0x21) == 92 && parts.Count == 1, "Barracuda lev
 Check(ReceiverLink.Value(replyX, 0x2A) == null, "Barracuda unrelated reply");
 replyX[13] = 101;
 Check(ReceiverLink.Value(replyX, 0x21) == null, "Barracuda invalid level");
-Check(Profile.Catalog.Count == 295, "distinct USB IDs");
+Check(Profile.Catalog.Count == 298, "distinct USB IDs");
+var r5 = Profile.Catalog[0x373E0047];
+Check(r5.Accepts(2, 0xFFFF0000, 0, 0, 65) && !r5.Accepts(1, 0xFFFF0001, 9, 0, 0) &&
+      !r5.Accepts(2, 0xFFFF0001, 0, 0, 65), "#55 R5 battery collection only");
+Check(Profile.Catalog[0x373E0046] == (r5 with { Cable = true }), "R5 wired identity");
+Check(Request(r5.Protocol, 65) is [0,0,0,2,2,0,131,..], "R5 request");
+byte[] r5Reply = new byte[65];
+new byte[] {0,161,0,2,2,0,131,0,75}.CopyTo(r5Reply, 0);
+Check(Parse(r5.Protocol, r5Reply, 0x373E0047) == new Reading(75, ChargeState.Discharging), "R5 radio");
+int gets = 0;
+byte[] busyR5 = [0,0xA3,2,2,0,0x83,0];
+Check(FamilyProvider.ReadR5(() => ++gets < 3 ? busyR5 : r5Reply, 0x373E0047)?.Percent == 75, "R5 busy");
+gets = 0;
+Check(FamilyProvider.ReadR5(() => { gets++; return busyR5; }, 0x373E0047) == null && gets == 3, "R5 retry bound");
+r5Reply[3] = 4;
+Check(Parse(r5.Protocol, r5Reply, 0x373E0047) == null, "R5 wrong header");
+r5Reply[3] = 2;
+r5Reply[7] = 1;
+Check(Parse(r5.Protocol, r5Reply, 0x373E0046)?.State == ChargeState.Charging, "R5 cable");
+r5Reply[8] = 101;
+Check(Parse(r5.Protocol, r5Reply, 0x373E0046) == null, "R5 invalid charge");
+var via = Profile.Catalog[0x36B03002];
+Check(via.Accepts(1, 0xFF600061, 33, 33, 0) && !via.Accepts(2, 0xFF000001, 64, 64, 0)
+    && !via.Accepts(1, 0xFF600061, 65, 65, 0), "#56 VIA collection");
+var getLevel = Request(via.Protocol, 33);
+Check(getLevel is [0,8,0,7,..] && Parse(via.Protocol, getLevel) == null, "ignore echo");
+getLevel[4] = 72;
+Check(Parse(via.Protocol, getLevel) == new Reading(72) && Parse(via.Protocol, getLevel[..5]) == null, "VIA level");
+getLevel[1] = 255;
+Check(Parse(via.Protocol, getLevel) == null, "VIA unsupported");
 Check(!Profile.Catalog.ContainsKey(0x046D0ACB) && !Profile.Catalog.ContainsKey(0x31514011)
     && !Profile.Catalog.ContainsKey(0x38EE0002), "no G435 bridge or Akko overlap");
 Check(FamilyProvider.InterfaceOf("HID#Vid_0c45&Pid_fdfd&MI_03#") == 3 &&
@@ -232,6 +261,7 @@ foreach (string product in new[] { "X11PRO V2", "G11 2.4G" })
     var rx = new AttackSharkProvider.Confirmation(product, product == "X11PRO V2" ? "ATTACK SHARK" : "FURYCUBE");
     Check(rx.Accept([3, 0x55, 0x40, 1, 100]) == null, "ignore first battery");
     Check(rx.Accept([3, 0x55, 0x40, 1, 67]) == null, "changed level");
+    Check(rx.Accept([3, 0x55, 1, 0, 0]) == null, "ignore unrelated FA60 event between samples");
     Check(rx.Accept([3, 0x55, 0x40, 1, 67])?.Percent == 67, product);
     Check(rx.Accept([3, 0x55, 0x40, 3, 67]) == null, "changed state");
     Check(rx.Accept([3, 0x55, 0x40, 3, 67])?.State == ChargeState.Charging, "confirmed charging");
@@ -278,6 +308,10 @@ Check(!G435Provider.NeedsRetry(false, 0), "G435 success without retry");
 Check(!G435Provider.NeedsRetry(true, null), "G435 bounded");
 int descriptors = 0;
 var dongle53 = Profile.Catalog[0x05AC024F];
+Check(ZornherProvider.SupportsProduct(0x05AC024F, "ZH870 2.4G Wireless Keyboard"), "ZH870 handled by dedicated provider");
+Check(ZornherProvider.SupportsProduct(0x05AC024F, "zh870"), "ZH870 case insensitive");
+Check(!ZornherProvider.SupportsProduct(0x05AC024F, "TH99"), "shared ID remains available to SONiX");
+Check(!ZornherProvider.SupportsProduct(0x0C45FEFE, "ZH870"), "other receiver remains available to SONiX");
 Check(!FamilyProvider.Compatible(dongle53, 2, 8, 8, 0, () => { descriptors++; return [0xFFB50001]; }) && descriptors == 0, "skip unrelated dongle #53");
 Check(!FamilyProvider.Compatible(dongle53, 3, 33, 33, 0, () => throw new NotSupportedException()), "unsupported descriptor");
 Check(FamilyProvider.Compatible(dongle53, 3, 33, 33, 0, () => [0xFF600061]), "supported Sonix");
@@ -314,4 +348,40 @@ try
 }
 catch (TimeoutException) { }
 Check(packets.Count == 4 && packets[^1] is [1,128,7,80,65,14,_,2,225,0,..], "0552 cleanup after timeout");
+var warnings = new BatteryAlerts();
+DeviceBattery Sample(int level, ChargeState state = ChargeState.Discharging) =>
+    Mouse("test") with { Percent = level, State = state };
+Check(warnings.Observe(Sample(20) with { Sleeping = true }, true) == null, "cached value is silent");
+Check(warnings.Observe(Sample(20), false) == null, "fullscreen pause");
+Check(warnings.Observe(Sample(20), true) == AlertKind.Low, "resume low alert");
+Check(warnings.Observe(Sample(21), true) == null && warnings.Observe(Sample(19), true) == null, "threshold jitter");
+Check(warnings.Observe(Sample(10), true) == AlertKind.Critical && warnings.Observe(Sample(9), true) == null, "critical once");
+Check(warnings.Observe(Sample(5, ChargeState.Charging), true) == null, "quiet charging");
+Check(warnings.Observe(Sample(100, ChargeState.Full), true) == AlertKind.Full &&
+      warnings.Observe(Sample(100, ChargeState.Full), true) == null, "full once after charging");
+Check(warnings.Observe(Sample(8), true) == AlertKind.Critical && warnings.Observe(Sample(8), true) == null, "skip low");
+var prefs = new DeviceOptions(HideSleeping: true, Low: 35, Critical: 15);
+Check(prefs.Visible(Sample(10)) && !prefs.Visible(Sample(10) with { Sleeping = true }), "hide while asleep");
+Check(!(prefs with { Hidden = true }).Visible(Sample(40)), "always hidden");
+Check(new BatteryAlerts().Observe(prefs.Apply(Sample(33)), true) == AlertKind.Low, "custom threshold");
+Check(new BatteryAlerts().Observe(prefs.Apply(Sample(15)), true) == AlertKind.Critical, "custom critical");
+Check(new DeviceOptions(Low: 0, Critical: 98).Apply(Sample(30)) is { LowLevel: 2, CriticalLevel: 1 }, "invalid levels");
+Check(System.Text.Json.JsonSerializer.Deserialize<DeviceOptions>(System.Text.Json.JsonSerializer.Serialize(prefs)) == prefs, "options round trip");
+var routed = new DeviceOptions(Placement: Placement.Taskbar, Format: DeviceFormat.Icon,
+    Monitor: "B", ColorRgb: 0x123456, KeepOffline: true, HideSleeping: true);
+Check(routed.OnTaskbar(false) && !routed.InTray(true), "taskbar override");
+Check(!routed.OnMonitor("A", true) && routed.OnMonitor("B", false), "monitor override");
+Check(routed.Visible(Sample(50) with { Offline = true, Sleeping = true }), "keep offline separately");
+Check(!DeviceOptions.Default.Visible(Sample(50) with { Offline = true }), "offline hidden by default");
+Check(routed.Apply(Sample(50)).Options == routed, "apply appearance");
+Check(System.Text.Json.JsonSerializer.Deserialize<DeviceOptions>(System.Text.Json.JsonSerializer.Serialize(routed)) == routed, "appearance round trip");
+var legacyOptions = System.Text.Json.JsonSerializer.Deserialize<DeviceOptions>("{}")!;
+Check(legacyOptions == DeviceOptions.Default && legacyOptions.InTray(true) && !legacyOptions.OnTaskbar(false), "legacy options");
+var estimate = new DischargeEstimate();
+var epoch = DateTime.UtcNow;
+DeviceBattery PointAt(int min, int percent) => Sample(percent, ChargeState.Discharging) with { UpdatedUtc = epoch.AddMinutes(min) };
+for (int min = 0; min < 20; min++) Check(estimate.Observe(PointAt(min, 60 - min / 5)) == null, "wait for samples");
+Check(estimate.Observe(PointAt(20, 56)) == TimeSpan.FromMinutes(280), "session estimate");
+Check(estimate.Observe(PointAt(25, 55)) == null, "ignore polling gap");
+Check(estimate.Observe(PointAt(26, 55) with { Sleeping = true }) == null, "ignore sleep");
 Console.WriteLine($"{count} checks passed");

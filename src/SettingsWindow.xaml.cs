@@ -87,6 +87,9 @@ internal partial class SettingsWindow : Window
         AutostartCheck.IsChecked = host.Autostart;
         AutoUpdateCheck.IsChecked = host.Settings.AutoCheckUpdates;
         HideIconCheck.IsChecked = host.Settings.HideAppIcon;
+        AlertsCheck.IsChecked = SoundCheck.IsEnabled = host.Settings.AlertsEnabled;
+        SoundCheck.IsChecked = host.Settings.AlertSound;
+        QuickCheck.IsChecked = host.Settings.QuickClick;
         if (host.IsDebugBuild)
             AutostartHint.Text = L.AutostartDebugHint;
         LoadMonitors();
@@ -170,6 +173,123 @@ internal partial class SettingsWindow : Window
         if (_loading) return;
         _host.Settings.AutoCheckUpdates = AutoUpdateCheck.IsChecked == true;
         _host.ApplySettings();
+    }
+
+    private void Alerts_Click(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.AlertsEnabled = SoundCheck.IsEnabled = AlertsCheck.IsChecked == true;
+        _host.Settings.AlertSound = SoundCheck.IsChecked == true;
+        _host.Settings.QuickClick = QuickCheck.IsChecked == true;
+        _host.ApplySettings();
+    }
+
+    private void Options_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: DeviceRow row }) return;
+        var old = _host.Settings.For(row.Id);
+        var body = new StackPanel { Margin = new Thickness(22) };
+        var dialog = new Window { Owner = this, Title = L.Options, Width = 450, MaxHeight = SystemParameters.WorkArea.Height * .9,
+            SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        body.Children.Add(new TextBlock { Text = row.Name, FontSize = 18, FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,12) });
+        CheckBox Toggle(string title, bool value)
+        {
+            var check = new CheckBox { Content = title, IsChecked = value, Margin = new Thickness(0,3,0,3) };
+            body.Children.Add(check);
+            return check;
+        }
+        void AddField(string title, FrameworkElement control)
+        {
+            var line = new DockPanel { Margin = new Thickness(0,0,0,8) };
+            line.Children.Add(new Label { Content = title, Width = 128, Target = control });
+            line.Children.Add(control);
+            body.Children.Add(line);
+        }
+        ComboBox Choice(string title, int index, params string[] labels)
+        {
+            var box = new ComboBox { ItemsSource = labels, SelectedIndex = Math.Clamp(index, 0, labels.Length - 1) };
+            AddField(title, box);
+            return box;
+        }
+        var where = Choice(L.PlacementTitle, (int)old.Placement, L.Inherit, L.WhereTaskbar, L.WhereTray, L.WhereBoth);
+        var screens = Screen.AllScreens.OrderBy(x => x.Bounds.X).ThenBy(x => x.Bounds.Y).ToList();
+        var ids = screens.Select(x => x.DeviceName).ToList();
+        var labels = screens.Select((x,i) => $"{L.Monitor} {i+1} · {x.Bounds.Width}×{x.Bounds.Height}").ToList();
+        if (old.Monitor != null && !ids.Contains(old.Monitor))
+        {
+            ids.Add(old.Monitor);
+            labels.Add(old.Monitor + " · " + L.Offline);
+        }
+        var monitor = Choice(L.Monitor, ids.FindIndex(id => id == old.Monitor) + 1, labels.Prepend(L.Inherit).ToArray());
+        void UpdateMonitor() => monitor.IsEnabled = ((Placement)where.SelectedIndex) switch
+        {
+            Placement.Default => _host.Settings.ShowOnTaskbar,
+            Placement.Tray => false,
+            _ => true
+        };
+        where.SelectionChanged += (_, _) => UpdateMonitor();
+        UpdateMonitor();
+        var format = Choice(L.FormatTitle, (int)old.Format, L.Inherit, L.OnlyIcon, L.ChargePercent, L.IconPercent);
+        int? rgb = old.ColorRgb;
+        var colors = new StackPanel { Orientation = Orientation.Horizontal };
+        var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5), Margin = new Thickness(0,0,8,0) };
+        var pick = new Button { Content = L.PickColor, Margin = new Thickness(0,0,6,0) };
+        var reset = new Button { Content = L.ThemeColor };
+        void PreviewColor() => swatch.Background = rgb is int n ?
+            new SolidColorBrush(Color.FromRgb((byte)(n >> 16), (byte)(n >> 8), (byte)n)) : dialog.Foreground;
+        pick.Click += (_, _) =>
+        {
+            using var picker = new System.Windows.Forms.ColorDialog { FullOpen = true,
+                Color = System.Drawing.Color.FromArgb((rgb ?? 0x0078D4) | unchecked((int)0xff000000)) };
+            if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK) rgb = picker.Color.ToArgb() & 0xffffff;
+            PreviewColor();
+        };
+        reset.Click += (_, _) => { rgb = null; PreviewColor(); };
+        PreviewColor();
+        colors.Children.Add(swatch);
+        colors.Children.Add(pick);
+        colors.Children.Add(reset);
+        AddField(L.DeviceColor, colors);
+        var hide = Toggle(L.HideDevice, old.Hidden);
+        var offline = Toggle(L.KeepOffline, old.KeepOffline);
+        var sleep = Toggle(L.HideSleeping, old.HideSleeping);
+        var mute = Toggle(L.Muted, old.Muted);
+        var full = Toggle(L.AlertFull, old.NotifyFull);
+        TextBox Level(string title, int value)
+        {
+            var line = new DockPanel { Margin = new Thickness(0,8,0,0) };
+            var field = new TextBox { Text = value.ToString(), MaxLength = 2, Width = 64 };
+            DockPanel.SetDock(field, Dock.Right);
+            line.Children.Add(field);
+            line.Children.Add(new Label { Content = title + " (%)", Target = field });
+            body.Children.Add(line);
+            return field;
+        }
+        var low = Level(L.LowBattery, old.Low);
+        var critical = Level(L.Critical, old.Critical);
+        var hint = new TextBlock { Text = L.LevelsHint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,14) };
+        body.Children.Add(hint);
+        var save = new Button { Content = L.SaveOptions, HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true };
+        body.Children.Add(save);
+        save.Click += (_, _) =>
+        {
+            if (!int.TryParse(low.Text, out int a) || !int.TryParse(critical.Text, out int b) || b < 1 || b >= a || a > 99)
+            {
+                hint.Foreground = Brushes.IndianRed;
+                return;
+            }
+            _host.Settings.Options[row.Id] = new(hide.IsChecked == true, sleep.IsChecked == true,
+                mute.IsChecked == true, full.IsChecked == true, a, b,
+                (Placement)where.SelectedIndex, (DeviceFormat)format.SelectedIndex,
+                monitor.SelectedIndex > 0 ? ids[monitor.SelectedIndex - 1] : null, rgb, offline.IsChecked == true);
+            _host.ApplySettings();
+            UpdateDevices();
+            dialog.Close();
+        };
+        dialog.PreviewKeyDown += (_, key) => { if (key.Key == Key.Escape) dialog.Close(); };
+        dialog.ShowDialog();
     }
 
     private void UpdateDevices()
@@ -647,22 +767,15 @@ internal partial class SettingsWindow : Window
     /// <summary>Строка списка устройств.</summary>
     private sealed class DeviceRow
     {
-        public DeviceRow(DeviceBattery d, bool light, FrameworkElement owner)
+        public DeviceRow(DeviceBattery d, bool light, SettingsWindow owner)
         {
             Id = d.Id;
             RawName = d.Name;
             Icon = DeviceIcons.Geometry(d);
             Name = d.Badge is { Length: > 0 } b ? $"{d.Name} ({b})" : d.Name;
             PercentText = d.Percent is { } p ? $"{p}%" : "—";
-            Status = d.State switch
-            {
-                ChargeState.Charging => L.Charging,
-                ChargeState.Full => L.FullyCharged,
-                _ when d.Percent is <= 20 => L.LowBattery,
-                _ => L.OnBattery,
-            };
-
-            bool low = d.Percent is <= 20 && d.State != ChargeState.Charging;
+            Status = (owner._host.Settings.For(d.Id).Visible(d) ? "" : L.Hidden + " · ") + L.Status(d);
+            bool low = d.IsLow;
             var critical = light ? Color.FromRgb(0xC4, 0x2B, 0x1C) : Color.FromRgb(0xFF, 0x99, 0xA4);
             var success = light ? Color.FromRgb(0x0F, 0x7B, 0x0F) : Color.FromRgb(0x6C, 0xCB, 0x5F);
             PercentBrush = low

@@ -40,7 +40,8 @@ internal sealed class DualSenseProvider : IBatteryProvider
             string suffix = found.Count > 1 ? $"{i + 1}" : "";
             string name = (dev.ProductID == 0x0DF2 ? "DualSense Edge" : "DualSense") + (suffix.Length > 0 ? $" {suffix}" : "");
             var (percent, state) = Decode(status);
-            result.Add(new DeviceBattery($"ds:{dev.DevicePath}", name, DeviceKind.Gamepad, percent, state, $"PS{suffix}"));
+            result.Add(new DeviceBattery($"ds:{dev.DevicePath}", name, DeviceKind.Gamepad, percent, state, $"PS{suffix}")
+                { Transport = dev.GetMaxInputReportLength() > 64 ? "Bluetooth" : "USB" });
         }
         return result;
     }

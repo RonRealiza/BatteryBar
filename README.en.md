@@ -1,52 +1,59 @@
-<p align="center">
-  <img src="assets/icon-preview.png" width="96" alt="BatteryBar icon">
-</p>
-
+<p align="center"><img src="assets/icon-preview.png" width="76" alt=""></p>
 <h1 align="center">BatteryBar</h1>
+<p align="center"><strong>Battery levels for your mouse, keyboard, headset and controllers on the Windows taskbar</strong></p>
+<p align="center">Windows 10 and 11 · x64 · Free · No account required</p>
+<p align="center"><a href="README.md">Русский</a>　·　<strong>English</strong></p>
 
-<p align="center">
-  Battery levels of your wireless mouse, keyboard, headset and gamepads on the Windows 10 and 11 taskbar.
-</p>
+<p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center">
-  <a href="README.md"><img src="docs/flags/ru.svg" height="14" alt=""> Русский</a>
-  &nbsp;·&nbsp;
-  <img src="docs/flags/gb.svg" height="14" alt=""> <b>English</b>
-</p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.4.md#english">What's new in 0.4.4</a>　·　<a href="#devices">Compatibility</a></p>
 
-<p align="center">
-  <img src="docs/screenshots/taskbar.png" alt="BatteryBar on the taskbar: keyboard 69%, mouse 98% (charging), headset 86%, DualSense 85%, Xbox controller 96%">
-</p>
+## Get started
 
-## Features
+1. On the [latest release page](https://github.com/RonRealiza/BatteryBar/releases/latest), choose **Setup.exe** for a per-user installation without admin rights or **Portable.zip** to run from a folder. Both include .NET 10.
+2. Run the installer or extract the archive and open `BatteryBar.exe`. Connect a device and allow up to a minute for the first reading.
+3. Click a device on the taskbar to open the overview. Click the BatteryBar tray icon or launch the app again to open Settings.
 
-- **On the taskbar, next to the weather.** A compact block with an icon and percentage for every device. Works with the taskbar at the bottom or on the side, on one or all monitors.
-- **Or in the tray.** Each device can get its own tray icon with the charge level — or use both at once.
-- **Charging and low battery at a glance.** A green bolt while charging; the percentage turns red at 20% and below.
-- **Devices come and go automatically.** A device appears when it is turned on and disappears when it is turned off. A sleeping mouse keeps its last known level instead of blinking.
-- **Make it yours.** Six positions on the taskbar (after the weather, next to Start, after the apps, next to the tray, or centered), a space or a line between devices, device order by dragging — right on the taskbar or in Settings — your own device names and icons, the charge as a number or a battery with bars, and the size of icons and text. Devices appear and disappear with a smooth animation.
-- **Several gamepads.** Gamepads are labelled PS / PS4 / XB, with a number if you have two of the same kind.
-- **Windows 11 look.** Settings window and tray menu in the native Fluent style, light or dark — follows your Windows theme.
-- **English and Russian.** Picks your system language by default.
-- **Starts with Windows**, if you want it to.
-- **The tray icon can be hidden** — then launching BatteryBar again opens Settings.
-- **One-click updates.** A red dot on the tray icon tells you a new version is out; install it right from Settings.
+## See all your devices at a glance
 
-## Tray icons
+<p align="center"><img src="docs/screenshots/overview-en.png" width="390" alt="Battery overview with connection type and last update for three devices"></p>
 
-Instead of the taskbar block (or together with it), every device can get its own tray icon: the device glyph and a battery bar. The bar is green while charging and red when low; the exact percentage is in the tooltip.
+Check which devices are charging and when each one last responded. For devices that report a discharging state, BatteryBar estimates time remaining after at least 20 minutes and a drop of three percentage points. The estimate uses the current session and resets after sleep, charging or a long gap in readings.
 
-<p align="center">
-  <img src="docs/screenshots/tray.png" width="516" alt="Tray icons: keyboard, mouse, headset, PS and Xbox controllers with battery bars">
-</p>
+### Battery alerts
 
-## Settings window
+<p align="center"><img src="docs/screenshots/alert-en.png" width="364" alt="Low battery alert for a mouse at 18%"></p>
 
-<p align="center">
-  <img src="docs/screenshots/settings-en.png" width="460" alt="Settings window">
-</p>
+Turn on **Battery notifications** in Settings. The default thresholds are 20% and 10%. A separate alert tells you when charging finishes. Sound is optional. Notifications pause during full-screen games.
 
-## Supported devices
+### Customize each device
+
+<p align="center"><img src="docs/screenshots/settings-en.png" width="540" alt="Device list, individual settings menu and notification switches"></p>
+
+- Click **…** next to a device to choose a monitor, color and display format, adjust thresholds or mute alerts.
+- Keep your mouse on the taskbar and your headset in the tray, or use both locations. Drag devices to reorder them.
+- Click a name or icon to change it. Hide sleeping devices or keep disconnected devices dimmed for the current session.
+- Choose from six positions on Windows 11, choose separators and scale, and show percentages or battery gauges.
+
+<p align="center"><img src="docs/screenshots/tray.png" width="258" alt="Device icons with battery bars in the system tray"></p>
+
+<details>
+<summary><strong>Hidden icons and taskbar compatibility</strong></summary>
+
+On Windows 11, drag an icon out of the overflow menu into the tray or open **Settings → Personalization → Taskbar → Other system tray icons**.
+
+BatteryBar supports Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The default position is next to the tray. If the taskbar is unavailable, the tray temporarily shows battery levels.
+
+</details>
+
+<a id="devices"></a>
+
+## Compatibility
+
+BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Support varies by model, hardware revision and firmware. Tested devices include Logitech PRO X Superlight 2, Zornher ZH870, HyperX Cloud III Wireless, AirPods Pro 2 and DualSense.
+
+<details>
+<summary><strong>All device families and test status</strong></summary>
 
 | Devices | Status |
 |---|---|
@@ -61,6 +68,8 @@ Instead of the taskbar block (or together with it), every device can get its own
 | CompX-based mice: LAMZU TORN and Atlantis, VXE R1, VGN, io Ergo, Lunacy and others (receiver and cable) | 🧪 should work |
 | LAMZU Maya X mouse (8K receiver, 1K receiver and cable) | ✅ tested with Maya X on the 8K receiver and over the cable |
 | Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
+| Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
+| Cidoo QK75 (`36B0:3002`) | 🧪 VIA readings, awaiting hardware confirmation |
 | Logitech G435 (`046D:0ADF` only) | 🧪 approximate level based on battery voltage |
 | Razer keyboards and headsets | 🧪 should work |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
@@ -69,50 +78,37 @@ Instead of the taskbar block (or together with it), every device can get its own
 | Rongyuan, SONiX (including AJAZZ AK820 Pro), ASUS ROG / TUF mice and keyboards | 🧪 selected revisions |
 | Glorious, LAMZU, WLMOUSE, Hitscan, VGN, Keychron, MCHOSE, Incott and CompX mice | 🧪 selected revisions |
 | JBL Quantum, Jabra Link 390, Corsair Bragi and Razer Nari headsets | 🧪 selected revisions |
-| [USB IDs and limitations, in Russian](docs/receivers.md) | 295 VID/PID pairs in the new 0.4.0 module |
 | SteelSeries Arctis Nova 7 / 7P / 7X, Nova 5, Nova Pro Wireless, Arctis 7 / 7+ / 1 / 9 / Pro | 🧪 should work |
 | HyperX Cloud III S Wireless, Cloud Alpha Wireless, Cloud II Wireless, Cloud Flight | 🧪 should work |
 | Corsair Void and related headsets | 🧪 should work |
 | Logitech G headsets (G535, G733, PRO X and others) | 🧪 should work |
 | Any Bluetooth device whose battery Windows shows in Settings | 🧪 should work |
 
-🧪 — implemented from public protocol descriptions but not yet confirmed on real hardware. If it works (or doesn't) for you, please let us know.
+✅ Tested on the listed models. 🧪 Experimental support pending feedback from owners.
 
-### Your device isn't detected or doesn't work correctly?
+</details>
 
-Open **Settings → Device not detected or not working correctly?**, check the device (several are fine — for example, a mouse and its receiver or dock) and press **Send to GitHub**. A pre-filled issue opens in your browser — you see the whole report before sending. It contains only technical device IDs: no serial numbers and no personal names.
+The [USB catalog](docs/receivers.md) lists 298 VID/PID pairs for one of the device modules. Several models may share the same identifier.
 
-<p align="center">
-  <img src="docs/screenshots/report-en.png" width="460" alt="Device not detected or not working correctly window">
-</p>
+### Missing device or incorrect battery level?
 
-## Installation
+Open **Device not detected or not working correctly?** in Settings. Select the device and its receiver, then describe the model and connection. Review the report before clicking **Send to GitHub** to open the issue form in your browser.
 
-Download the latest version from [Releases](../../releases/latest) — pick one:
+<details>
+<summary>Preview the device picker</summary>
 
-- **`BatteryBar-…-Setup.exe` — installer.** Installs for the current user (no admin rights needed), adds a Start menu shortcut and, optionally, starts with Windows. Uninstall it as usual in **Settings → Apps**.
-- **`BatteryBar-…-Portable.zip` — portable.** Unpack anywhere, even to a USB stick, and run `BatteryBar.exe`. Settings are kept next to the program in the `data` folder.
+<p align="center"><img src="docs/screenshots/report-en.png" width="540" alt="Selecting a headset, receiver and keyboard for a report"></p>
 
-Both the installer and the portable package include .NET 10 LTS. No separate runtime installation is needed.
+</details>
 
-Click the BatteryBar tray icon to open the settings. You can hide the icon — then launching BatteryBar again (for example, from the Start menu) opens the settings.
+[Open issues](https://github.com/RonRealiza/BatteryBar/issues) · [Report a problem or suggest an idea](https://github.com/RonRealiza/BatteryBar/issues/new/choose)
 
-**BatteryBar 0.4.3** targets Windows 11 and Windows 10 x64 from version 1809 (build 17763). Classic taskbar support on Windows 10, including LTSC 2019, is experimental. The block defaults to the area before the tray on Windows 10. If the taskbar is unavailable or has no space, battery levels temporarily appear in the tray. The block returns automatically when space becomes available.
+## Privacy and updates
 
-### Tray icons are hidden?
+BatteryBar runs locally without accounts or telemetry. The installed version stores settings and logs in `%LOCALAPPDATA%\BatteryBar`. The portable version uses the adjacent `data` folder. BatteryBar checks GitHub for updates at startup and every 12 hours. You can turn automatic checks off. Reports are published only when you submit them on GitHub.
 
-Windows 11 hides new tray icons under the ^ arrow. To keep them visible, open **Windows Settings → Personalization → Taskbar → Other system tray icons** and turn on the ones you need, or simply drag an icon from under the arrow onto the taskbar.
+## Development
 
-## Privacy
+[Build guide](docs/DEVELOPMENT.md) · [Roadmap in Russian](ROADMAP.md) · [MIT license](LICENSE) · [Protocol references](docs/receivers.md)
 
-BatteryBar works on your computer: no accounts, no telemetry. It only reads battery information from your devices and sends them nothing but read-only battery queries — and only to devices it recognises exactly.
-
-It goes online in two cases:
-- **update check** — after start and every 12 hours it asks GitHub for the latest version number. Nothing about you or your devices is sent. Automatic checks can be turned off in Settings;
-- when you press **Send to GitHub** or **Suggest an improvement** yourself — a page opens in your browser.
-
-## For developers
-
-Building from source, project structure and how to add support for a new device: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-
-Device protocols are based on the public descriptions from [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) and [Solaar](https://github.com/pwr-Solaar/Solaar); the code is written from scratch.
+Device protocols are based on the public descriptions from [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) and [Solaar](https://github.com/pwr-Solaar/Solaar).
