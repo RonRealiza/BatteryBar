@@ -122,6 +122,12 @@
                 <TextBlock Style="{StaticResource Secondary}" FontSize="13"
                            Text="{x:Static local:L.NoDevices}" />
             </Border>
+            <Border x:Name="TelinkCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                <StackPanel>
+                    <CheckBox x:Name="TelinkCheck" Content="{x:Static local:L.Telink}" Click="Telink_Click"/>
+                    <TextBlock Text="{x:Static local:L.TelinkHint}" TextWrapping="Wrap" Style="{StaticResource Secondary}" Margin="30,4,0,0"/>
+                </StackPanel>
+            </Border>
             <Border x:Name="LegacyHeadsetCard" Style="{StaticResource Card}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="Logitech G435 · 0ACB" FontWeight="SemiBold"/>

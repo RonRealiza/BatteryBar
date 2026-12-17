@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Linq;
 using BatteryBar;
 using BatteryBar.Providers;
@@ -446,4 +447,38 @@ foreach (byte level in new byte[] { 40, 45, 50, 55 })
 var phantomSamples = PhantomReadings.For(0x3554, 0xF52E);
 Check(phantomSamples.Length == 3 && phantomSamples[^1].Contains("55% state=1 extra=0F29"), "Phantom raw diagnostic");
 Check(!PhantomReadings.For(0x3554, 0xF52D).Any() && !PhantomReadings.For(0x373B, 0xF52E).Any(), "diagnostics scoped by device");
+byte[] turbo60 = new byte[64];
+new byte[] { 0x55, 0x65, 0x50, 2 }.CopyTo(turbo60, 0);
+Check(ParseV9(turbo60, true) is { Name: "MCHOSE V9 Turbo+", Percent: 80, State: ChargeState.Discharging }, "Turbo+ capture");
+Check(ParseV9(turbo60, true)?.Id != ParseV9(turbo60)?.Id, "V9 receiver identities");
+Check(ParseV9([0x55, 0x65, 1, 0], true) == null, "Turbo+ echo");
+var keyboard60 = new byte[64];
+new byte[] { 4, 0, 0, 0x1A, 6 }.CopyTo(keyboard60, 0);
+Check(TelinkProvider.Parse(keyboard60) == null, "Telink echo");
+keyboard60[8] = 0x56;
+Check(TelinkProvider.Parse(keyboard60) is { Kind: DeviceKind.Keyboard, Percent: 86, State: ChargeState.Unknown }, "Telink capture");
+Check(TelinkProvider.Parse(keyboard60[..10]) == null, "Telink truncated");
+keyboard60[8] = 255;
+Check(TelinkProvider.Parse(keyboard60) == null, "Telink invalid");
+keyboard60[8] = 86;
+keyboard60[3]++;
+Check(TelinkProvider.Parse(keyboard60) == null, "Telink other command");
+Check(!new TelinkProvider(() => false).Poll().Any(), "Telink opt in");
+Check(ReportPrivacy.Product("Телефон пользователя Иван Иванов") == "Телефон", "owner RU");
+Check(ReportPrivacy.Product("Test Owner’s AirPods") == "AirPods", "owner EN");
+const string stamp60 = "2026-12-17 01:02:03.456 ";
+Check(ReportPrivacy.Technical(stamp60 + "bluetooth: slow poll 38598 ms"), "slow poll retained");
+foreach (string entry in new[] { "shown: Private", "device renamed: Private", "bluetooth: 1 paired, connected: Private", "bluetooth: slow poll 10 ms Private" })
+    Check(!ReportPrivacy.Technical(stamp60 + entry), "private log excluded");
+var bounded60 = new BoundedPoll<int>(TimeSpan.FromMilliseconds(150));
+Check(bounded60.Run(_ => Task.FromResult(42)) == 42, "bounded success");
+var stuck60 = new TaskCompletionSource<int>();
+int starts60 = 0;
+for (int i = 0; i < 2; i++)
+{
+    try { bounded60.Run(_ => { starts60++; return stuck60.Task; }); Check(false, "timeout expected"); }
+    catch (TimeoutException) { Check(true, "timeout"); }
+}
+Check(starts60 == 1, "no overlapping reads");
+stuck60.SetResult(1);
 Console.WriteLine($"{count} checks passed");

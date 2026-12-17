@@ -4,6 +4,19 @@ using System.Collections.Generic;
 
 namespace BatteryBar;
 
+internal static class ReportPrivacy
+{
+    internal static string Product(string value) =>
+        System.Text.RegularExpressions.Regex.Replace(value.Replace('\r', ' ').Replace('\n', ' '),
+            @"(?i)^.+?[’'\x60]s\s+|\s+пользователя\s+.*$", "").Trim();
+
+    // Only fixed-format technical events. Older logs can contain arbitrary aliases,
+    // paths, Windows account names and localized exception messages.
+    internal static bool Technical(string line) =>
+        System.Text.RegularExpressions.Regex.IsMatch(line,
+            @"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} (?:[a-z0-9_-]+: (?:slow poll \d+ ms|poll timed out)|receiver [A-F0-9]{4}:[A-F0-9]{4}: no valid battery reply)\z");
+}
+
 // Editing the description must not trigger another HID or Bluetooth scan.
 internal sealed record ReportSnapshot(string Header, string Details)
 {

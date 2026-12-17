@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using HidSharp;
 using Microsoft.Win32;
@@ -54,7 +56,8 @@ internal static class DeviceReport
             sb.AppendLine("No device selected.");
         foreach (var device in selected)
         {
-            sb.AppendLine($"Device: {device.Title}");
+            if (device.BluetoothName == null) sb.AppendLine($"Device: {device.Title}");
+            else sb.AppendLine($"Device: Bluetooth ({(device.Connected ? "connected" : "disconnected")})");
             foreach (var sample in PhantomReadings.For(device.VendorId ?? 0, device.ProductId ?? 0))
                 sb.AppendLine($"  CompX {device.ProductId:X4} {sample}");
             if (device.VendorId is { } vid && device.ProductId is { } pid)
@@ -67,7 +70,7 @@ internal static class DeviceReport
         sb.Clear();
 
         sb.AppendLine("BatteryBar shows: " + (shown.Count == 0 ? "nothing" : string.Join(", ",
-            shown.Select(d => $"{StripOwner(d.Name)} {d.Percent?.ToString() ?? "?"}%"))));
+            shown.Select(d => $"{d.Kind} {d.Percent?.ToString() ?? "?"}%"))));
 
         sb.AppendLine();
         sb.AppendLine("Other HID devices:");
@@ -76,13 +79,6 @@ internal static class DeviceReport
             if (selected.Any(c => c.VendorId == group.Key.VendorID && c.ProductId == group.Key.ProductID)) continue;
             string name = group.Select(d => Safe(d.GetProductName)).FirstOrDefault(n => n.Length > 0) ?? "";
             sb.AppendLine($"  {group.Key.VendorID:X4}:{group.Key.ProductID:X4}  {name}  [{string.Join(" ", group.Select(d => Interface(d.DevicePath)).Distinct())}]");
-        }
-
-        var bt = BluetoothDevices();
-        if (bt.Count > 0)
-        {
-            sb.AppendLine();
-            sb.AppendLine("Bluetooth: " + string.Join(", ", bt.Select(b => b.Name + (b.Connected ? " (connected)" : ""))));
         }
 
         var log = LogTail();
@@ -106,36 +102,35 @@ internal static class DeviceReport
                (string.IsNullOrWhiteSpace(report) ? "" : $"&report={E(report)}");
     }
 
+    private static readonly BoundedPoll<List<(string, bool)>> Discovery = new(TimeSpan.FromSeconds(3));
+
     private static List<(string Name, bool Connected)> BluetoothDevices()
     {
+        try { return Discovery.Run(DiscoverAsync); }
+        catch (Exception ex) { Log.Error("report bluetooth", ex); return []; }
+    }
+
+    private static async Task<List<(string, bool)>> DiscoverAsync(CancellationToken token)
+    {
         var result = new List<(string, bool)>();
-        try
+        foreach (string selector in new[]
+                 {
+                     BluetoothDevice.GetDeviceSelectorFromPairingState(true),
+                     BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+                 })
         {
-            foreach (string selector in new[]
-                     {
-                         BluetoothDevice.GetDeviceSelectorFromPairingState(true),
-                         BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
-                     })
+            token.ThrowIfCancellationRequested();
+            var endpoints = await DeviceInformation.FindAllAsync(selector, new[] { "System.Devices.Aep.IsConnected" },
+                    DeviceInformationKind.AssociationEndpoint)
+                .AsTask(token).ConfigureAwait(false);
+            foreach (var e in endpoints)
             {
-                var endpoints = DeviceInformation.FindAllAsync(selector, new[] { "System.Devices.Aep.IsConnected" },
-                        DeviceInformationKind.AssociationEndpoint)
-                    .AsTask().GetAwaiter().GetResult();
-                foreach (var e in endpoints)
-                {
-                    bool connected = e.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var c) && c is true;
-                    result.Add((StripOwner(e.Name), connected));
-                }
+                bool connected = e.Properties.TryGetValue("System.Devices.Aep.IsConnected", out var c) && c is true;
+                result.Add((e.Name, connected));
             }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("report bluetooth", ex);
         }
         return result.GroupBy(r => r.Item1).Select(g => (g.Key, g.Any(x => x.Item2))).ToList();
     }
-
-    /// <summary>«Vladimir’s AirPods Pro 2» → «AirPods Pro 2».</summary>
-    private static string StripOwner(string name) => Regex.Replace(name, @"^.+?[’'`]s\s+", "");
 
     /// <summary>Из пути устройства оставляем только интерфейс и коллекцию (mi_02&amp;col01) — без серийников.</summary>
     private static string Interface(string path)
@@ -172,10 +167,8 @@ internal static class DeviceReport
         {
             if (!File.Exists(Log.FilePath)) return new List<string>();
             return File.ReadLines(Log.FilePath)
-                .Where(l => !l.Contains("layout:") && !l.Contains("attached to taskbar"))
+                .Where(ReportPrivacy.Technical)
                 .TakeLast(25)
-                .Select(l => Regex.Replace(l, @"\\\\\?\\hid#[^\s|]+", "<hid-path>", RegexOptions.IgnoreCase))
-                .Select(l => Regex.Replace(l, @"[^\s,=(]+[’'`]s\s+", ""))
                 .ToList();
         }
         catch
@@ -202,7 +195,7 @@ internal static class DeviceReport
 
     private static string Safe(Func<string> f)
     {
-        try { return f()?.Trim() ?? ""; }
+        try { return ReportPrivacy.Product(f() ?? ""); }
         catch { return ""; }
     }
 

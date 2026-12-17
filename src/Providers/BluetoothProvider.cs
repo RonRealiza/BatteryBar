@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.Devices.Enumeration;
 
 namespace BatteryBar.Providers;
@@ -23,8 +25,6 @@ internal sealed class BluetoothProvider : IBatteryProvider
     private const string CodMinorKey = "System.Devices.Aep.Bluetooth.Cod.Minor";
     private const string AppearanceKey = "System.Devices.Aep.Bluetooth.Le.Appearance";
 
-    private string? _lastSummary;
-
     public string Name => "bluetooth";
 
     public TimeSpan PollInterval => TimeSpan.FromSeconds(10);
@@ -32,7 +32,20 @@ internal sealed class BluetoothProvider : IBatteryProvider
     // Тот же девайс могут уже показывать специализированные модули (Xbox, DualSense, Logitech) — точнее и с зарядкой.
     public bool IsFallback => true;
 
+    private sealed record Scan(List<DeviceBattery> Devices, HashSet<string> Missing);
+    private readonly BoundedPoll<Scan> _poll = new(TimeSpan.FromSeconds(3));
+    private HashSet<string> _missing = new();
+
+    public bool MissingReading(string id) => _missing.Contains(id);
+
     public IEnumerable<DeviceBattery> Poll()
+    {
+        var scan = _poll.Run(ReadAsync);
+        _missing = scan.Missing;
+        return scan.Devices;
+    }
+
+    private static async Task<Scan> ReadAsync(CancellationToken token)
     {
         // Готовые селекторы «только сопряжённые» отвечают сразу; самодельный запрос по протоколу
         // заставлял Windows каждый раз ~30 с сканировать эфир в поисках новых устройств.
@@ -44,38 +57,37 @@ internal sealed class BluetoothProvider : IBatteryProvider
                      Windows.Devices.Bluetooth.BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
                  })
         {
-            endpoints.AddRange(DeviceInformation.FindAllAsync(selector, properties, DeviceInformationKind.AssociationEndpoint)
-                .AsTask().GetAwaiter().GetResult());
+            token.ThrowIfCancellationRequested();
+            endpoints.AddRange(await DeviceInformation.FindAllAsync(selector, properties, DeviceInformationKind.AssociationEndpoint)
+                .AsTask(token).ConfigureAwait(false));
         }
 
-        string summary = $"bluetooth: {endpoints.Count} paired, connected: " +
-                         string.Join(", ", endpoints.Where(e => Prop<bool>(e, IsConnectedKey)).Select(e => e.Name));
-        if (summary != _lastSummary)
-        {
-            Log.Write(summary);
-            _lastSummary = summary;
-        }
-
-        var result = new List<DeviceBattery>();
+        var result = new Scan(new(), new());
         // У одного устройства бывает две точки (обычный Bluetooth и LE) с общим контейнером.
         foreach (var group in endpoints
                      .Where(e => Prop<bool>(e, IsConnectedKey))
                      .GroupBy(e => Prop<Guid>(e, ContainerKey))
                      .Where(g => g.Key != Guid.Empty))
         {
-            if (ReadBattery(group.Key) is not { } percent) continue;
+            string id = $"bt:{group.Key}";
+            if (await ReadBattery(group.Key, token) is not { } percent)
+            {
+                result.Missing.Add(id);
+                continue;
+            }
             var endpoint = group.First();
             var (kind, icon) = KindOf(group, endpoint.Name);
-            result.Add(new DeviceBattery($"bt:{group.Key}", endpoint.Name, kind, percent, ChargeState.Unknown, Icon: icon));
+            result.Devices.Add(new DeviceBattery(id, endpoint.Name, kind, percent, ChargeState.Unknown, Icon: icon));
         }
         return result;
     }
 
-    private static int? ReadBattery(Guid container)
+    private static async Task<int?> ReadBattery(Guid container, CancellationToken token)
     {
-        var nodes = DeviceInformation.FindAllAsync($"System.Devices.ContainerId:=\"{{{container}}}\"",
+        token.ThrowIfCancellationRequested();
+        var nodes = await DeviceInformation.FindAllAsync($"System.Devices.ContainerId:=\"{{{container}}}\"",
                 new[] { BatteryKey }, DeviceInformationKind.Device)
-            .AsTask().GetAwaiter().GetResult();
+            .AsTask(token).ConfigureAwait(false);
         foreach (var node in nodes)
         {
             if (node.Properties.TryGetValue(BatteryKey, out var value) && value is byte b && b <= 100)

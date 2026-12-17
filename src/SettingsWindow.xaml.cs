@@ -86,6 +86,7 @@ internal partial class SettingsWindow : Window
         UpdateOffsetRow();
         LanguageCombo.SelectedIndex = (int)host.Settings.Language;
         AutostartCheck.IsChecked = host.Autostart;
+        TelinkCheck.IsChecked = host.Settings.TelinkEnabled;
         AutoUpdateCheck.IsChecked = host.Settings.AutoCheckUpdates;
         HideIconCheck.IsChecked = host.Settings.HideAppIcon;
         AlertsCheck.IsChecked = SoundCheck.IsEnabled = host.Settings.AlertsEnabled;
@@ -104,6 +105,8 @@ internal partial class SettingsWindow : Window
         host.DevicesChanged += UpdateDevices;
         Loaded += async (_, _) =>
         {
+            if (host.Settings.TelinkEnabled || await System.Threading.Tasks.Task.Run(Providers.TelinkProvider.Present))
+                TelinkCard.Visibility = Visibility.Visible;
             if (await System.Threading.Tasks.Task.Run(Providers.G435Legacy.Present) && IsVisible)
                 LegacyHeadsetCard.Visibility = Visibility.Visible;
         };
@@ -202,6 +205,13 @@ internal partial class SettingsWindow : Window
         if (_loading) return;
         _host.Settings.AutoCheckUpdates = AutoUpdateCheck.IsChecked == true;
         _host.ApplySettings();
+    }
+
+    private void Telink_Click(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.TelinkEnabled = TelinkCheck.IsChecked == true;
+        _host.ApplySettings();
+        _host.RefreshNow();
     }
 
     private void Alerts_Click(object sender, RoutedEventArgs e)

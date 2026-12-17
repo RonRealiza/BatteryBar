@@ -35,7 +35,9 @@ internal sealed class ReceiverProvider : IBatteryProvider
                         => () => WithStream(s => ReceiverLink.Barracuda(dev, s)),
                     (0x3837, 0x4150) when Matches(dev, "MCHOSE K7 Ultra", 0xFF010001)
                         => () => ReceiverLink.K7(dev),
-                    (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(ReadV9),
+                    (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
+                    (0x3837, 0x600A) when Matches(dev, "MCHOSE V9 Turbo+", 0xFF900001) && HasReports(dev, 0x55)
+                        => () => WithStream(s => ReadV9(s, true)),
                     (0x373B, 0x1216) when Matches(dev, "NK mouse NANO dongle", 0xFF050001) => () => WithStream(ReadNano),
                     (0x3151, 0x402D) when Matches(dev, "AJAZZ 2.4G 8K", 0xFFFF0002) => () => WithStream(ReadAjazz),
                     _ => null
@@ -86,16 +88,22 @@ internal sealed class ReceiverProvider : IBatteryProvider
         r is [5, 0, 0, >= 1 and <= 100, ..]
             ? new("ajazz:402d", "AJAZZ 2.4G 8K", DeviceKind.Mouse, r[3], ChargeState.Unknown) : null;
 
-    private static DeviceBattery? ReadV9(HidStream stream)
+    internal static bool HasReports(HidDevice d, byte id)
+    {
+        var desc = d.GetReportDescriptor();
+        return desc.InputReports.Any(r => r.ReportID == id) && desc.OutputReports.Any(r => r.ReportID == id);
+    }
+
+    private static DeviceBattery? ReadV9(HidStream stream, bool turbo)
     {
         var request = new byte[64];
         request[0] = 0x55;
         request[1] = 0x65;
         request[2] = 1;
-        return Exchange(stream, request, ParseV9);
+        return Exchange(stream, request, r => ParseV9(r, turbo));
     }
 
-    internal static DeviceBattery? ParseV9(ReadOnlySpan<byte> r)
+    internal static DeviceBattery? ParseV9(ReadOnlySpan<byte> r, bool turbo = false)
     {
         if (r is not [0x55, 0x65, <= 100, 2 or 3 or 4, ..]) return null;
         var state = r[3] switch
@@ -105,7 +113,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
             4 when r[2] == 100 => ChargeState.Full,
             _ => ChargeState.Unknown
         };
-        return new("mchose:v9pro", "MCHOSE V9 PRO", DeviceKind.Headset, r[2], state);
+        return new(turbo ? "mchose:v9turbo+" : "mchose:v9pro", turbo ? "MCHOSE V9 Turbo+" : "MCHOSE V9 PRO", DeviceKind.Headset, r[2], state);
     }
 
     internal static byte[] NanoRequest(byte command)
@@ -138,7 +146,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return new("nk:1216", "NK NANO", DeviceKind.Mouse, level, state);
     }
 
-    private static T Exchange<T>(HidStream stream, byte[] request, Func<ReadOnlySpan<byte>, T> parse)
+    internal static T Exchange<T>(HidStream stream, byte[] request, Func<ReadOnlySpan<byte>, T> parse)
     {
         stream.WriteTimeout = 300;
         stream.Write(request);

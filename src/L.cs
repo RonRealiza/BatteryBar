@@ -171,6 +171,8 @@ public static class L
     public static string RefreshHint => T("Опросить все устройства прямо сейчас, не дожидаясь очередного опроса", "Poll all devices right now instead of waiting for the next poll");
     public static string RefreshButton => T("Обновить сейчас", "Refresh now");
     public static string UpdatesTitle => T("Обновления", "Updates");
+    public static string Telink => T("Опрос клавиатуры Telink (экспериментально)", "Check Telink keyboard battery (experimental)");
+    public static string TelinkHint => T("Приёмник 320F:5088 · раз в 5 минут. Если клавиши начнут повторяться, отключите опрос.", "Receiver 320F:5088 · every 5 minutes. Turn this off if keystrokes start repeating.");
     public static string UpdatesAuto => T("Проверять обновления автоматически", "Check for updates automatically");
     public static string UpdateCurrent(Version v) => T($"Версия {v}", $"Version {v}");
     public static string UpdateChecking => T("Проверяем обновления…", "Checking for updates…");

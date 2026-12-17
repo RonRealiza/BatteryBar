@@ -38,6 +38,11 @@ internal interface IBatteryProvider
     /// <summary>Как часто опрашивать. Чем чаще, тем быстрее иконка реагирует на подключение и отключение.</summary>
     TimeSpan PollInterval => TimeSpan.FromSeconds(5);
 
+    bool Enabled => true;
+    // The device is still connected, but the latest scan has no battery value.
+    bool MissingReading(string id) => false;
+    TimeSpan SleepAfter => TimeSpan.FromMinutes(2);
+
     // A user-requested refresh bypasses normal discovery and battery caches.
     void RefreshNow() { }
 

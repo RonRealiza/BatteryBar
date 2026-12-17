@@ -59,7 +59,7 @@ internal partial class ReportWindow : Window
             ComboHint.Visibility = Visibility.Collapsed;
             DetailsPanel.Visibility = Visibility.Visible;
         }
-        string auto = string.Join(", ", selected.Select(c => c.Title.Split("  (")[0]).Distinct());
+        string auto = string.Join(", ", selected.Where(c => c.BluetoothName == null).Select(c => c.Title.Split("  (")[0]).Distinct());
         if (ModelBox.Text == _autoModel) ModelBox.Text = auto;
         _autoModel = auto;
         UpdatePreview();

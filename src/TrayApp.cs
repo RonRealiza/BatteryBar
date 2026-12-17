@@ -108,6 +108,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new ZornherProvider(),
             new AulaProvider(),
             new ReceiverProvider(),
+            new TelinkProvider(() => _settings.TelinkEnabled),
             new G435Provider(),
             _legacyHeadset,
             new MacronixProvider(),

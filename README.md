@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Пять устройств на панели задач. Зелёная молния рядом с мышью показывает, что она заряжается."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.4.5.md">Что нового в 0.4.5</a>　·　<a href="#devices">Совместимость</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.4.6.md">Что нового в 0.4.6</a>　·　<a href="#devices">Совместимость</a></p>
 
 ## Начало работы
 
@@ -76,6 +76,8 @@ BatteryBar читает заряд через Bluetooth, USB и приёмник
 | Logitech G435 (`046D:0ACB`, с 0.4.5) | 🧪 только по кнопке «Проверить заряд G435» в настройках. На время проверки прерываются звук и микрофон. Оценка хранится 15 минут. |
 | Клавиатуры и гарнитуры Razer | 🧪 должно работать |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) и MCHOSE K7 Ultra (`3837:4150`) | 🧪 экспериментальная поддержка через USB-приёмник 2,4 ГГц |
+| MCHOSE V9 Turbo+ (`3837:600A`) | 🧪 автоматический опрос через приёмник |
+| Telink Wireless Gaming Keyboard (`320F:5088`) | 🧪 для совместимых приёмников включается в настройках. При повторении нажатий отключите опрос. |
 | Клавиатуры AULA с ресивером 2.4G (F75, F87, AU75 и другие) | ✅ проверено на AU75 |
 | Клавиатуры Akko и MonsGeek с ресивером 2.4G (в том числе магнитные, например Akko 5075 V5 TMR) | ✅ проверено на MonsGeek |
 | Мыши и клавиатуры Rongyuan, SONiX (включая AJAZZ AK820 Pro), ASUS ROG / TUF | 🧪 отдельные ревизии |

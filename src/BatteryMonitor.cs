@@ -27,6 +27,7 @@ internal sealed class BatteryMonitor : IDisposable
     private readonly Dictionary<string, IBatteryProvider> _owner = new();
     private readonly Dictionary<string, int> _misses = new();
     private readonly Dictionary<IBatteryProvider, DateTime> _lastPoll = new();
+    private readonly HashSet<IBatteryProvider> _failed = new();
     private volatile bool _forceAll;
     private volatile bool _stopped;
     private string? _lastSummary;
@@ -105,8 +106,13 @@ internal sealed class BatteryMonitor : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(provider.Name, ex);
+                    _failed.Add(provider);
+                    polled.Remove(provider);
+                    if (ex is TimeoutException or OperationCanceledException)
+                        Log.Write($"{provider.Name}: poll timed out");
+                    else Log.Error(provider.Name, ex);
                 }
+                if (polled.Contains(provider)) _failed.Remove(provider);
                 if (timer.ElapsedMilliseconds > 2000)
                     Log.Write($"{provider.Name}: slow poll {timer.ElapsedMilliseconds} ms");
             }
@@ -115,12 +121,17 @@ internal sealed class BatteryMonitor : IDisposable
             foreach (var id in _lastSeen.Keys.ToList())
             {
                 if (fresh.Contains(id)) continue;
-                if (IsSticky(id))
+                if (_owner.TryGetValue(id, out var source) && !source.Enabled) Forget(id);
+                else if (IsSticky(id))
                 {
                     // Спящая мышь не отвечает ресиверу — показываем последнее значение, пока она не молчит слишком долго.
                     if (nowUtc - _lastSeen[id].Seen > StickyStaleAfter) Forget(id);
                 }
-                else if (_owner.TryGetValue(id, out var owner) && polled.Contains(owner)
+                else if (source != null && (_failed.Contains(source) || source.MissingReading(id)))
+                {
+                    if (nowUtc - _lastSeen[id].Seen >= TimeSpan.FromMinutes(5)) Forget(id);
+                }
+                else if (source != null && polled.Contains(source)
                          && (_misses[id] = _misses.GetValueOrDefault(id) + 1) >= MissesToHide)
                 {
                     Forget(id);
@@ -160,9 +171,9 @@ internal sealed class BatteryMonitor : IDisposable
                 && (fresh.Contains(o.Device.Id) || o.Seen > v.Seen)))
             .Select(v =>
             {
-                bool stale = !_owner.ContainsKey(v.Device.Id) ||
+                bool stale = !_owner.TryGetValue(v.Device.Id, out var origin) || _failed.Contains(origin) || origin.MissingReading(v.Device.Id) ||
                     (v.Device.Id == "g435:0acb" && DateTime.UtcNow - v.Seen >= TimeSpan.FromMinutes(2));
-                bool sleeping = stale || DateTime.UtcNow - v.Seen >= TimeSpan.FromMinutes(2);
+                bool sleeping = stale || (origin != null && DateTime.UtcNow - v.Seen >= origin.SleepAfter);
                 return v.Device with { UpdatedUtc = v.Seen, Stale = stale, Sleeping = sleeping,
                     State = sleeping ? ChargeState.Unknown : v.Device.State };
             })
@@ -188,7 +199,7 @@ internal sealed class BatteryMonitor : IDisposable
             // заряде), а Bluetooth-свойство Windows — верный процент, как в «Параметрах». Берём процент оттуда,
             // а статус зарядки оставляем от модуля Xbox (Bluetooth его не знает).
             if (d.Id.StartsWith("xbox:", StringComparison.Ordinal)
-                && fallbacks.FirstOrDefault(f => Same(f.Name, BaseName(d.Name))) is { Percent: { } btPercent })
+                && fallbacks.FirstOrDefault(f => !f.Stale && Same(f.Name, BaseName(d.Name))) is { Percent: { } btPercent })
                 result.Add(d with { Percent = btPercent, Transport = "Bluetooth" });
             else
                 result.Add(d);
