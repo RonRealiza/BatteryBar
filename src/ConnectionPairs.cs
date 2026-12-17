@@ -13,14 +13,19 @@ internal static class ConnectionPairs
         [0xF503] = 0xF502, [0xFB3E] = 0xFB3D, [0xF524] = 0xF526, [0xF5F7] = 0xF5F6
     };
 
-    internal static bool IsCable(int product) => Compx.ContainsValue(product);
+    // Keep the 0.4.4 ID so the user's wired name, order and thresholds survive.
+    internal const string PhantomCable = "compx:3554:F52E";
+    internal static bool IsCable(int vendor, int product) =>
+        (vendor == 0x3554 && product == 0xF52E) || Compx.ContainsValue(product);
 
     internal static bool Covered(int vendor, int receiver, HashSet<(int, int)> cables) =>
-        Compx.TryGetValue(receiver, out int cable) && cables.Contains((vendor, cable));
+        (vendor == 0x3554 && receiver == 0xF52D && cables.Contains((vendor, 0xF52E))) ||
+        (Compx.TryGetValue(receiver, out int cable) && cables.Contains((vendor, cable)));
 
     internal static string CompxId(int vid, int pid)
     {
-        string prefix = IsCable(pid) ? "compx-usb" : "compx";
+        if (vid == 0x3554 && pid == 0xF52E) return PhantomCable;
+        string prefix = IsCable(vid, pid) ? "compx-usb" : "compx";
         if (vid == 0x3554 && pid is 0xF50D or 0xF50F) return $"{prefix}:lamzu";
         return $"{prefix}:{vid:X4}:{pid:X4}";
     }
@@ -30,6 +35,7 @@ internal static class ConnectionPairs
     {
         var result = new Dictionary<string, string>
         {
+            ["compx:3554:F52D"] = PhantomCable,
             ["lamzu:373E:001D"] = "lamzu-usb:373E:001C",
             ["lamzu:373E:001E"] = "lamzu-usb:373E:001C"
         };
@@ -40,6 +46,7 @@ internal static class ConnectionPairs
     }
 
     internal static bool CanHaveWirelessCopy(string id) =>
+        id == PhantomCable ||
         id.StartsWith("compx-usb:", StringComparison.Ordinal) ||
         id.StartsWith("lamzu-usb:", StringComparison.Ordinal) ||
         (id.StartsWith("logi:", StringComparison.Ordinal) && id.EndsWith("|255", StringComparison.Ordinal));

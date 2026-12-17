@@ -28,6 +28,7 @@ internal interface ISettingsHost
     void ApplySettings();
 
     void RefreshNow();
+    int? ReadLegacyHeadset();
 
     /// <summary>Перерисовать по текущим настройкам, не сохраняя их (пока тянут ползунок).</summary>
     void Preview();
@@ -101,6 +102,11 @@ internal partial class SettingsWindow : Window
         UpdateUpdateCard();
 
         host.DevicesChanged += UpdateDevices;
+        Loaded += async (_, _) =>
+        {
+            if (await System.Threading.Tasks.Task.Run(Providers.G435Legacy.Present) && IsVisible)
+                LegacyHeadsetCard.Visibility = Visibility.Visible;
+        };
         _saveOffset.Tick += (_, _) =>
         {
             _saveOffset.Stop();
@@ -117,6 +123,29 @@ internal partial class SettingsWindow : Window
             host.DevicesChanged -= UpdateDevices;
             host.Updater.Changed -= UpdateUpdateCard;
         };
+    }
+
+    private async void ReadHeadset_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, L.LegacyConfirm, "Logitech G435", MessageBoxButton.YesNo,
+            MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        ReadHeadset.IsEnabled = false;
+        HeadsetResult.Text = L.ReportSearching;
+        try
+        {
+            var result = await System.Threading.Tasks.Task.Run(_host.ReadLegacyHeadset);
+            HeadsetResult.Text = result is int percent ? $"≈ {percent}% · {DateTime.Now:t}" : L.LegacyFailed;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("G435 0ACB", ex);
+            HeadsetResult.Text = L.LegacyFailed;
+        }
+        finally
+        {
+            ReadHeadset.IsEnabled = true;
+            _host.RefreshNow();
+        }
     }
 
     /// <summary>Текст, кнопка и красная точка карточки «Обновления» по состоянию проверки.</summary>

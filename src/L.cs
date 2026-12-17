@@ -203,6 +203,13 @@ public static class L
     public static string ReportIntro => T("Отметьте устройство — по отчёту о нём можно будет добавить поддержку. Если мышь работает через ресивер или док, отметьте и его. Перед отправкой виден весь текст.",
         "Check the device — its report helps add support for it. If a mouse works through a receiver or dock, check that too. You will see the full text before sending.");
     public static string ReportDevice => T("Устройство", "Device");
+    public static string LegacyHint => T("Экспериментальная проверка вручную. Звук и микрофон ненадолго прервутся. Примерный заряд сохраняется на 15 минут.",
+        "Experimental manual check. Audio and microphone will briefly cut out. The estimate is kept for 15 minutes.");
+    public static string LegacyRead => T("Проверить заряд G435", "Check G435 battery");
+    public static string LegacyConfirm => T("Звук и микрофон G435 ненадолго прервутся. Дождитесь окончания звонка или обновления прошивки. Проверить заряд сейчас?",
+        "G435 audio and microphone will briefly cut out. Wait for any call or firmware update to finish. Check now?");
+    public static string LegacyFailed => T("Нет ответа. Проверьте гарнитуру. Если звук не вернулся, переподключите приёмник.",
+        "No reading. Check the headset. If audio does not resume, reconnect the receiver.");
     public static string ReportSearching => T("Ищем подключённые устройства…", "Looking for connected devices…");
     public static string ReportPick => T("Отметьте одно или несколько устройств из списка подключённых", "Check one or more of the connected devices");
     public static string ReportModel => T("Модель", "Model");
@@ -215,8 +222,9 @@ public static class L
     public static string ReportSend => T("Отправить на GitHub", "Send to GitHub");
     public static string ReportCopied => T("Отчёт скопирован — можно вставить в письмо или сообщение", "Report copied — you can paste it into an email or message");
     public static string ReportIssuePrefix => T("[Устройство]", "[Device]");
-    public static string ReportShortened => T("Для GitHub сокращён журнал. Полный отчёт можно скопировать здесь.", "Log shortened for GitHub. You can copy the full report here.");
-    public static string ReportTooLong => T("Отчёт длинный и скопирован в буфер — вставьте его в заявку (Ctrl+V)", "The report is long and was copied — paste it into the issue (Ctrl+V)");
+    public static string ReportShortened => T("GitHub получит сокращённый отчёт. Кнопка копирует полный текст.", "GitHub will get a shorter report. Copy retrieves the full text.");
+    public static string ReportTooLong => T("Полный отчёт скопирован. Нажмите ОК, затем в форме GitHub вставьте его в обязательное поле «Отчёт BatteryBar» (Ctrl+V). Перед отправкой проверьте, что текст начинается с версии BatteryBar.",
+        "Full report copied. Click OK, then paste it into the required BatteryBar report field on GitHub (Ctrl+V). Check that the text starts with the BatteryBar version before submitting.");
     public static string ReportOpening => T("Открываю GitHub — проверьте заявку и нажмите «Create»", "Opening GitHub — check the issue and press “Create”");
     public static string ReportUnnamed => T("Без названия", "Unnamed");
     public static string ReportConnected => T("подключено", "connected");

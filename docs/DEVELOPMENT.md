@@ -114,4 +114,12 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1
 
 ## Источники протоколов
 
+### Проверки оборудования для 0.4.5
+
+- **Logitech G435, 046D:0ACB.** [Описание протокола](https://github.com/deddroid/logitech-g435-battery/blob/ec5d100a2925f9fdebdfbfcdb974255c13ffaeeb/docs/PROTOCOL.md). Проверка доступна только вручную. Перед проверкой завершите звонок и дождитесь окончания обновления прошивки. Проверьте возврат звука и микрофона после запроса, в том числе при выключенной гарнитуре. Обычное обновление показаний не должно открывать аудиомост. При отсутствии звука переподключите приёмник.
+- **ARDOR Phantom Pro V2, 3554:F52D и 3554:F52E.** [Сопоставление интерфейсов CompX](https://github.com/KhromotozzDevOut/ardor-mouse-battery-tray/blob/ac7cc94e629f43bbab54de63c91bae4019d9ad56/ArdorBatteryTray.cs). Для сравнения с фирменной программой выберите мышь и приёмник в отчёте. Запишите проценты в обеих программах в одно время по кабелю и после отключения кабеля. В отчёт попадают до трёх последних ответов для каждого выбранного интерфейса. Поле extra содержит байты 8 и 9 без преобразования в проценты.
+- **Ardor Temple V2 и Lunacy Louder.** Для приёмников `040B:0897` и `0D8C:033B` чтение заряда не подтверждено. Для первого есть [разбор ограничений интерфейса F100](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/1391). Для второго известны коллекции FF90, FF82 и FF22 из [отчёта #44](https://github.com/RonRealiza/BatteryBar/issues/44). Одних размеров HID-отчётов недостаточно, чтобы определить поле заряда.
+
+### Другие устройства
+
 Протоколы устройств основаны на открытых описаниях из [HeadsetControl](https://github.com/Sapd/HeadsetControl), [HyperHeadset](https://github.com/LennardKittner/HyperHeadset), [OpenRazer](https://github.com/openrazer/openrazer), [OpenPods](https://github.com/adolfintel/OpenPods) и [Solaar](https://github.com/pwr-Solaar/Solaar). См. также [каталог USB-устройств и ссылки на протоколы](receivers.md).

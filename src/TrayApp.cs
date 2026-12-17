@@ -32,6 +32,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     private readonly Dictionary<string, BatteryAlerts> _alerts = new();
     private List<DeviceBattery> VisibleDevices() => _devices.Where(d => _settings.For(d.Id).Visible(d)).ToList();
     private readonly BatteryMonitor _monitor;
+    private readonly G435Legacy _legacyHeadset = new();
+    int? ISettingsHost.ReadLegacyHeadset() => _legacyHeadset.ReadOnce();
     private readonly System.Windows.Forms.Timer _topmostTimer;
     private readonly Thread _layoutThread;
     private volatile bool _stopped;
@@ -107,6 +109,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new AulaProvider(),
             new ReceiverProvider(),
             new G435Provider(),
+            _legacyHeadset,
             new MacronixProvider(),
             new FamilyProvider(),
             new AttackSharkProvider(),

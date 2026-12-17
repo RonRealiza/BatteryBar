@@ -98,7 +98,8 @@ internal partial class ReportWindow : Window
     {
         try
         {
-            Clipboard.SetText(PreviewBox.Text);
+            if (_snapshot == null) return;
+            Clipboard.SetText(_snapshot.WithComment(CommentBox.Text));
             StatusText.Text = L.ReportCopied;
         }
         catch (System.Runtime.InteropServices.ExternalException ex) { StatusText.Text = L.UpdateFailed(ex.Message); }
@@ -118,14 +119,15 @@ internal partial class ReportWindow : Window
         finally
         {
             _opening = false;
-            UpdatePreview();
+            SendButton.IsEnabled = _snapshot != null && ModelBox.Text.Trim().Length > 0;
         }
     }
 
     private void OpenIssue()
     {
         string model = ModelBox.Text.Trim();
-        string title = $"{L.ReportIssuePrefix} {model}";
+        string title = $"{L.ReportIssuePrefix} {model.Split(',', 2)[0]}";
+        if (title.Length > 150) title = L.ReportIssuePrefix;
         string Link(string body) => DeviceReport.IssueUrl(title, model, body);
         string? report = _snapshot!.Fit(CommentBox.Text, body => Link(body).Length <= MaxUrlLength);
         string url = Link(report ?? "");
@@ -135,13 +137,16 @@ internal partial class ReportWindow : Window
         }
         if (report == null)
         {
-            Clipboard.SetText(PreviewBox.Text);
+            Clipboard.SetText(_snapshot.WithComment(CommentBox.Text));
             StatusText.Text = L.ReportTooLong;
-            MessageBox.Show(this, L.ReportTooLong, "BatteryBar", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (MessageBox.Show(this, L.ReportTooLong, "BatteryBar", MessageBoxButton.OKCancel,
+                MessageBoxImage.Information) != MessageBoxResult.OK) return;
         }
         else
         {
-            StatusText.Text = report == _snapshot.WithComment(CommentBox.Text) ? L.ReportOpening : L.ReportShortened;
+            bool shortened = report != _snapshot.WithComment(CommentBox.Text);
+            StatusText.Text = shortened ? L.ReportShortened : L.ReportOpening;
+            if (shortened) PreviewBox.Text = report;
         }
         Log.Write($"report: issue url {url.Length} chars");
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });

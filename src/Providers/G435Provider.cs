@@ -101,15 +101,20 @@ internal sealed class G435Provider : IBatteryProvider
                 int mv = lo + 256 * hi;
                 if (mv is >= 2500 and <= 4500)
                 {
-                    ReadOnlySpan<int> levels = [5,10,15,25,35,45,55,62,70,75,80,85,90,95,100];
-                    if (mv < 3500) return Math.Max(0, (mv - 3400 + 10) / 20);
-                    if (mv >= 4200) return 100;
-                    int i = (mv - 3500) / 50;
-                    return levels[i] + ((levels[i + 1] - levels[i]) * (mv % 50) + 25) / 50;
+                    return Estimate(mv);
                 }
             }
             data = data[1..];
         }
         return null;
+    }
+
+    internal static int Estimate(int mv)
+    {
+        ReadOnlySpan<int> levels = [5,10,15,25,35,45,55,62,70,75,80,85,90,95,100];
+        if (mv < 3500) return Math.Max(0, (mv - 3400 + 10) / 20);
+        if (mv >= 4200) return 100;
+        int i = (mv - 3500) / 50;
+        return levels[i] + ((levels[i + 1] - levels[i]) * (mv % 50) + 25) / 50;
     }
 }

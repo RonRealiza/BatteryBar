@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.4.md#english">What's new in 0.4.4</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.5.md#english">What's new in 0.4.5</a>　·　<a href="#devices">Compatibility</a></p>
 
 ## Get started
 
@@ -70,7 +70,8 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
 | Cidoo QK75 (`36B0:3002`) | 🧪 VIA readings, awaiting hardware confirmation |
-| Logitech G435 (`046D:0ADF` only) | 🧪 approximate level based on battery voltage |
+| Logitech G435 (`046D:0ADF`) | 🧪 approximate level based on battery voltage |
+| Logitech G435 (`046D:0ACB`, from 0.4.5) | 🧪 Select “Check G435 battery” in Settings. Each manual check briefly interrupts audio and microphone. The estimate is kept for 15 minutes. |
 | Razer keyboards and headsets | 🧪 should work |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
 | AULA keyboards with a 2.4G receiver (F75, F87, AU75 and others) | ✅ tested with AU75 |

@@ -55,6 +55,8 @@ internal static class DeviceReport
         foreach (var device in selected)
         {
             sb.AppendLine($"Device: {device.Title}");
+            foreach (var sample in PhantomReadings.For(device.VendorId ?? 0, device.ProductId ?? 0))
+                sb.AppendLine($"  CompX {device.ProductId:X4} {sample}");
             if (device.VendorId is { } vid && device.ProductId is { } pid)
                 foreach (var d in DeviceList.Local.GetHidDevices(vid, pid))
                     sb.AppendLine($"  {Interface(d.DevicePath)}  usage={Usage(d)}  in={Len(d.GetMaxInputReportLength)} out={Len(d.GetMaxOutputReportLength)} feature={Len(d.GetMaxFeatureReportLength)}  '{Safe(d.GetProductName)}' / '{Safe(d.GetManufacturer)}'");
@@ -100,7 +102,8 @@ internal static class DeviceReport
         // Формы заявок на GitHub одноязычные — открываем шаблон на языке интерфейса.
         string template = L.En ? "new-device-en.yml" : "new-device.yml";
         return $"{RepoUrl}/issues/new?template={template}&labels=device-request" +
-               $"&title={E(title)}&model={E(model)}&report={E(report)}";
+               $"&title={E(title)}&model={E(model)}" +
+               (string.IsNullOrWhiteSpace(report) ? "" : $"&report={E(report)}");
     }
 
     private static List<(string Name, bool Connected)> BluetoothDevices()

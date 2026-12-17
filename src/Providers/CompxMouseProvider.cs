@@ -51,7 +51,7 @@ internal sealed class CompxMouseProvider : IBatteryProvider
         // Кабели первыми: если мышь ответила по кабелю, ту же мышь по ресиверу не показываем, чтобы не было двух значков.
         var devices = DeviceList.Local.GetHidDevices()
             .Where(d => VendorIds.Contains(d.VendorID) && IsControlInterface(d))
-            .OrderByDescending(d => ConnectionPairs.IsCable(d.ProductID))
+            .OrderByDescending(d => ConnectionPairs.IsCable(d.VendorID, d.ProductID))
             .ToList();
         var cables = new HashSet<(int, int)>();
         foreach (var dev in devices)
@@ -72,9 +72,11 @@ internal sealed class CompxMouseProvider : IBatteryProvider
                     }
                     if (r == null || Parse(r) is not { } battery) continue;
 
+                    PhantomReadings.Record(dev.VendorID, dev.ProductID, r, DateTime.UtcNow);
+                    bool cable = ConnectionPairs.IsCable(dev.VendorID, dev.ProductID);
                     result.Add(new DeviceBattery(ConnectionPairs.CompxId(dev.VendorID, dev.ProductID), NameOf(dev), DeviceKind.Mouse,
-                        battery.Percent, battery.State));
-                    if (ConnectionPairs.IsCable(dev.ProductID)) cables.Add((dev.VendorID, dev.ProductID));
+                        battery.Percent, battery.State) { Transport = cable ? "USB" : "2.4" });
+                    if (cable) cables.Add((dev.VendorID, dev.ProductID));
                 }
             }
             catch (Exception ex)

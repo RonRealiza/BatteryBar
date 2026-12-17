@@ -1,31 +1,81 @@
 using System;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace BatteryBar;
 
 // Editing the description must not trigger another HID or Bluetooth scan.
 internal sealed record ReportSnapshot(string Header, string Details)
 {
-    // Keep every selected interface and the user's comment. Drop oldest log lines first.
+    // Prefer full diagnostics, then trim the log, unrelated hardware and repeated HID strings.
     internal string? Fit(string comment, Func<string, bool> fits)
     {
         string full = WithComment(comment);
         if (fits(full)) return full;
-        int log = Details.IndexOf("\nLog (recent):", StringComparison.Ordinal);
-        if (log < 0) return null;
-        int start = Details.IndexOf('\n', log + 1);
-        if (start < 0) return null;
         string prefix = full[..(full.Length - Details.Length)];
-        string heading = prefix + Details[..(start + 1)];
-        while ((start = Details.IndexOf('\n', start + 1)) >= 0 && start + 1 < Details.Length)
+        int log = Details.IndexOf("\nLog (recent):", StringComparison.Ordinal);
+        if (log >= 0)
         {
-            string shorter = heading + Details[(start + 1)..];
-            if (fits(shorter)) return shorter;
+            int start = Details.IndexOf('\n', log + 1);
+            if (start >= 0)
+            {
+                string heading = prefix + Details[..(start + 1)];
+                while ((start = Details.IndexOf('\n', start + 1)) >= 0 && start + 1 < Details.Length)
+                {
+                    string shorter = heading + Details[(start + 1)..];
+                    if (fits(shorter)) return shorter;
+                }
+            }
+            string core = prefix + Details[..log];
+            if (fits(core)) return core;
         }
-        string core = prefix + Details[..log];
-        return fits(core) ? core : null;
+        string shown = Details.Split('\n', 2)[0].TrimEnd();
+        if (fits(prefix + shown)) return prefix + shown;
+        string compact = string.Join("\n", Header.Split('\n').Select(line =>
+        {
+            if (!line.StartsWith("  ", StringComparison.Ordinal)) return line.TrimEnd();
+            int name = line.IndexOf("  '", StringComparison.Ordinal);
+            return (name < 0 ? line : line[..name]).TrimEnd()
+                .Replace("  usage=", " ").Replace(" ids(in/out/feature)=", " ids=")
+                .Replace("  in=", " in=").Replace(" feature=", " feat=");
+        }));
+        string reduced = compact + prefix[Header.Length..] + shown;
+        if (fits(reduced)) return reduced;
+        // Keep the version, every device and the complete comment even for very large selections.
+        var lines = Header.Split('\n');
+        var devices = lines.Where(line => line.StartsWith("Device: ", StringComparison.Ordinal)).ToArray();
+        if (devices.Length == 0) return null;
+        string summary = lines[0].TrimEnd() + "\n" + string.Join("\n", devices.Select(s => s.TrimEnd())) +
+            "\n[Summary: HID interfaces and log omitted]\n" + prefix[Header.Length..] + shown;
+        return fits(summary) ? summary : null;
     }
 
     internal string WithComment(string comment) => string.IsNullOrWhiteSpace(comment)
         ? Header + Details
         : Header + "Comment: " + comment.Trim() + Environment.NewLine + Environment.NewLine + Details;
+}
+
+// Keep a few confirmed samples from this run only. No HID paths, device names or extra polls.
+internal static class PhantomReadings
+{
+    private static readonly Dictionary<int, Queue<string>> Samples = new();
+
+    internal static void Record(int vendor, int product, ReadOnlySpan<byte> reply, DateTime utc)
+    {
+        if (vendor != 0x3554 || product is not (0xF52D or 0xF52E) || reply.Length != 17) return;
+        string fields = $"{reply[6]}% state={reply[7]} extra={reply[8]:X2}{reply[9]:X2}";
+        lock (Samples)
+        {
+            if (!Samples.TryGetValue(product, out var history)) Samples[product] = history = new();
+            if (history.Count >= 3) history.Dequeue();
+            history.Enqueue($"{utc:HH:mm:ss} UTC {fields}");
+        }
+    }
+
+    internal static string[] For(int vendor, int product)
+    {
+        lock (Samples)
+            return vendor == 0x3554 && Samples.TryGetValue(product, out var history)
+                ? history.ToArray() : Array.Empty<string>();
+    }
 }

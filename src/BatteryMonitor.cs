@@ -59,7 +59,7 @@ internal sealed class BatteryMonitor : IDisposable
         || id.StartsWith("nk:", StringComparison.Ordinal)
         || id.StartsWith("ajazz:", StringComparison.Ordinal)
         || id.StartsWith("akko:", StringComparison.Ordinal)
-        || id.StartsWith("compx:", StringComparison.Ordinal);
+        || (id != ConnectionPairs.PhantomCable && id.StartsWith("compx:", StringComparison.Ordinal));
 
     private void Run()
     {
@@ -160,7 +160,8 @@ internal sealed class BatteryMonitor : IDisposable
                 && (fresh.Contains(o.Device.Id) || o.Seen > v.Seen)))
             .Select(v =>
             {
-                bool stale = !_owner.ContainsKey(v.Device.Id);
+                bool stale = !_owner.ContainsKey(v.Device.Id) ||
+                    (v.Device.Id == "g435:0acb" && DateTime.UtcNow - v.Seen >= TimeSpan.FromMinutes(2));
                 bool sleeping = stale || DateTime.UtcNow - v.Seen >= TimeSpan.FromMinutes(2);
                 return v.Device with { UpdatedUtc = v.Seen, Stale = stale, Sleeping = sleeping,
                     State = sleeping ? ChargeState.Unknown : v.Device.State };

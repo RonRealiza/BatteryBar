@@ -122,6 +122,14 @@
                 <TextBlock Style="{StaticResource Secondary}" FontSize="13"
                            Text="{x:Static local:L.NoDevices}" />
             </Border>
+            <Border x:Name="LegacyHeadsetCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Logitech G435 · 0ACB" FontWeight="SemiBold"/>
+                    <TextBlock Text="{x:Static local:L.LegacyHint}" Style="{StaticResource Secondary}" Margin="0,4,0,8"/>
+                    <Button x:Name="ReadHeadset" Content="{x:Static local:L.LegacyRead}" Click="ReadHeadset_Click"/>
+                    <TextBlock x:Name="HeadsetResult" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <CheckBox x:Name="AlertsCheck" Content="{x:Static local:L.Alerts}" Click="Alerts_Click" />

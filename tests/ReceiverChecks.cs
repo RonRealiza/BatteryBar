@@ -384,4 +384,66 @@ for (int min = 0; min < 20; min++) Check(estimate.Observe(PointAt(min, 60 - min 
 Check(estimate.Observe(PointAt(20, 56)) == TimeSpan.FromMinutes(280), "session estimate");
 Check(estimate.Observe(PointAt(25, 55)) == null, "ignore polling gap");
 Check(estimate.Observe(PointAt(26, 55) with { Sleeping = true }) == null, "ignore sleep");
+Check(ConnectionPairs.IsCable(0x3554, 0xF52E) && !ConnectionPairs.IsCable(0x373B, 0xF52E), "Phantom cable VID");
+Check(ConnectionPairs.Covered(0x3554, 0xF52D, [(0x3554, 0xF52E)]), "Phantom receiver covered");
+Check(ConnectionPairs.CompxId(0x3554, 0xF52E) == "compx:3554:F52E" &&
+      ConnectionPairs.SameDevice(Mouse("compx:3554:F52D"), Mouse("compx:3554:F52E")), "Phantom handoff and settings");
+var big = new ReportSnapshot("BatteryBar 0.4.5\r\nDevice: Mouse\r\n  mi_01  usage=FF02:0002  in=17 out=17 feature=0  '" +
+    new string('x', 500) + "' / 'Vendor'\r\nDevice: Keyboard\r\n", "BatteryBar shows: nothing\r\nOther HID devices:\r\n" + new string('y', 800));
+string? Limited(int cap) => big.Fit("проверка & #", body => Uri.EscapeDataString(body).Length <= cap);
+Check(Limited(1000) is string basic && !basic.Contains("Other HID") && basic.Contains("Vendor"), "omit unrelated hardware first");
+Check(Limited(300) is string packed && packed.Contains("FF02:0002") && packed.Contains("проверка & #") && !packed.Contains("Vendor"), "compact HID");
+var many = big with { Header = big.Header + string.Concat(Enumerable.Repeat("  mi_03  usage=FFFF:0001\n", 50)) };
+var summary = many.Fit("note", body => body.Length <= 180);
+Check(summary != null && summary.Contains("Mouse") && summary.Contains("Keyboard") && summary.Contains("note"), "large selection retains real report");
+Check(many.Fit(new string('x', 500), body => body.Length <= 180) == null, "never truncate the user's comment");
+Check(G435Legacy.Matches("G435 Wireless Gaming Headset", 8, 515, 64, true) &&
+    !G435Legacy.Matches("G435 Wireless Gaming Headset", 8, 64, 64, true) &&
+    !G435Legacy.Matches("G435 Wireless Gaming Headset", 8, 515, 64, false), "0ACB endpoint");
+Check(!new G435Legacy().Poll().Any(), "no automatic 0ACB query");
+byte[] Feature6(params byte[] data)
+{
+    var reply = new byte[64];
+    reply[0] = 6;
+    data.CopyTo(reply, 1);
+    reply[63] = (byte)data.Length;
+    return reply;
+}
+var sent6 = new System.Collections.Generic.List<byte[]>();
+byte Ack6(byte[] packet) { sent6.Add(packet); return 0x5A; }
+int? Simulate6(params byte[][] data)
+{
+    sent6.Clear();
+    int step = 0;
+    return G435Legacy.Session(Ack6, () => step < data.Length ? data[step++] : Feature6(255), _ => {});
+}
+var empty6 = Feature6(255);
+var link6 = Feature6(2, 0, 0xE3, 1);
+Check(Simulate6(empty6, link6, Feature6(0x50,0x49,7,0,6,0x82,0,0x68,15)) == 3944, "0ACB voltage");
+Check(sent6.All(x => x.Length == 515 && x[0] == 6) && sent6.Count == 4 &&
+    sent6[0][1] == 1 && sent6[1][10] == 0xE3 && sent6[2][11] == 0x31 && sent6[3][1] == 8, "0ACB sequence");
+Check(Simulate6(empty6, Feature6(2,0,0xE3,0)) == null && sent6.Count == 3 && sent6[^1][1] == 8, "headset off");
+Check(Simulate6(empty6, link6, Feature6(7,0,6,0x82,0,210,0), Feature6(3,0,14,0x83,0),
+    Feature6(7,0,6,0x84,0,0x68,15)) == 3944 && sent6.Count == 6, "0ACB mode retry");
+Check(Simulate6(empty6, link6, Feature6(7,0,6,0x84,0,0x68,15)) == null, "reject stale voltage");
+Check(Simulate6(empty6) == null && sent6.Count == 3, "no battery command without link");
+sent6.Clear();
+try { G435Legacy.Session(Ack6, () => throw new TimeoutException(), _ => {}); }
+catch (TimeoutException) { }
+Check(sent6.Count == 2 && sent6[^1][1] == 8, "0ACB exit on failure");
+sent6.Clear();
+Check(G435Legacy.Session(p => {sent6.Add(p); return 0xFE;}, () => empty6, _ => {}) == null &&
+    sent6.Count == 1, "leave other session alone");
+var phantomData = new byte[17];
+phantomData[7] = 1;
+phantomData[8] = 0x0F;
+phantomData[9] = 0x29;
+foreach (byte level in new byte[] { 40, 45, 50, 55 })
+{
+    phantomData[6] = level;
+    PhantomReadings.Record(0x3554, 0xF52E, phantomData, DateTime.UtcNow);
+}
+var phantomSamples = PhantomReadings.For(0x3554, 0xF52E);
+Check(phantomSamples.Length == 3 && phantomSamples[^1].Contains("55% state=1 extra=0F29"), "Phantom raw diagnostic");
+Check(!PhantomReadings.For(0x3554, 0xF52D).Any() && !PhantomReadings.For(0x373B, 0xF52E).Any(), "diagnostics scoped by device");
 Console.WriteLine($"{count} checks passed");
