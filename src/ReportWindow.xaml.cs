@@ -54,6 +54,8 @@ internal partial class ReportWindow : Window
         _snapshot = null;
         StatusText.Text = "";
         var selected = Selected();
+        JieliHint.Visibility = selected.Any(c => ReceiverReadings.JieliG435(c.VendorId, c.ProductId, c.Title))
+            ? Visibility.Visible : Visibility.Collapsed;
         if (selected.Count > 0)
         {
             ComboHint.Visibility = Visibility.Collapsed;

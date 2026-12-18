@@ -19,6 +19,7 @@ namespace BatteryBar;
 internal interface ISettingsHost
 {
     Settings Settings { get; }
+    ChargeHistory History { get; }
     IReadOnlyList<DeviceBattery> Devices { get; }
     IReadOnlyList<TaskbarLayout> Layouts { get; }
     bool Autostart { get; set; }
@@ -64,14 +65,11 @@ internal partial class SettingsWindow : Window
 #pragma warning disable WPF0001 // ThemeMode в .NET 9 помечен как экспериментальный
         ThemeMode = ThemeMode.System;
 #pragma warning restore WPF0001
+        _loading = true;
         InitializeComponent();
 
-        _loading = true;
         DisplayCombo.SelectedIndex = (int)host.Settings.Display;
-        SeparatorCombo.SelectedIndex = (int)host.Settings.Separator;
-        ChargeCombo.SelectedIndex = (int)host.Settings.Charge;
-        ScaleSlider.Value = host.Settings.IconScale;
-        ScaleValue.Text = $"{host.Settings.IconScale}%";
+        LoadAppearance();
         if (TaskbarCompatibility.Classic)
         {
             // Preserve enum indices for saved settings. Classic Explorer has one gap.
@@ -84,8 +82,9 @@ internal partial class SettingsWindow : Window
         }
         PositionCombo.SelectedIndex = (int)host.Settings.Position;
         UpdateOffsetRow();
-        LanguageCombo.SelectedIndex = (int)host.Settings.Language;
+        LanguageCombo.SelectedIndex = Array.IndexOf(Enum.GetValues<Language>(), host.Settings.Language);
         AutostartCheck.IsChecked = host.Autostart;
+        HistoryCheck.IsChecked = host.Settings.HistoryEnabled;
         TelinkCheck.IsChecked = host.Settings.TelinkEnabled;
         AutoUpdateCheck.IsChecked = host.Settings.AutoCheckUpdates;
         HideIconCheck.IsChecked = host.Settings.HideAppIcon;
@@ -225,109 +224,14 @@ internal partial class SettingsWindow : Window
     private void Options_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: DeviceRow row }) return;
-        var old = _host.Settings.For(row.Id);
-        var body = new StackPanel { Margin = new Thickness(22) };
-        var dialog = new Window { Owner = this, Title = L.Options, Width = 450, MaxHeight = SystemParameters.WorkArea.Height * .9,
-            SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-            Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
-        body.Children.Add(new TextBlock { Text = row.Name, FontSize = 18, FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,12) });
-        CheckBox Toggle(string title, bool value)
+        var dialog = new DeviceOptionsWindow(_host.Settings, row.Id) { Owner = this, DataContext = row };
+        dialog.Applied += options =>
         {
-            var check = new CheckBox { Content = title, IsChecked = value, Margin = new Thickness(0,3,0,3) };
-            body.Children.Add(check);
-            return check;
-        }
-        void AddField(string title, FrameworkElement control)
-        {
-            var line = new DockPanel { Margin = new Thickness(0,0,0,8) };
-            line.Children.Add(new Label { Content = title, Width = 128, Target = control });
-            line.Children.Add(control);
-            body.Children.Add(line);
-        }
-        ComboBox Choice(string title, int index, params string[] labels)
-        {
-            var box = new ComboBox { ItemsSource = labels, SelectedIndex = Math.Clamp(index, 0, labels.Length - 1) };
-            AddField(title, box);
-            return box;
-        }
-        var where = Choice(L.PlacementTitle, (int)old.Placement, L.Inherit, L.WhereTaskbar, L.WhereTray, L.WhereBoth);
-        var screens = Screen.AllScreens.OrderBy(x => x.Bounds.X).ThenBy(x => x.Bounds.Y).ToList();
-        var ids = screens.Select(x => x.DeviceName).ToList();
-        var labels = screens.Select((x,i) => $"{L.Monitor} {i+1} · {x.Bounds.Width}×{x.Bounds.Height}").ToList();
-        if (old.Monitor != null && !ids.Contains(old.Monitor))
-        {
-            ids.Add(old.Monitor);
-            labels.Add(old.Monitor + " · " + L.Offline);
-        }
-        var monitor = Choice(L.Monitor, ids.FindIndex(id => id == old.Monitor) + 1, labels.Prepend(L.Inherit).ToArray());
-        void UpdateMonitor() => monitor.IsEnabled = ((Placement)where.SelectedIndex) switch
-        {
-            Placement.Default => _host.Settings.ShowOnTaskbar,
-            Placement.Tray => false,
-            _ => true
-        };
-        where.SelectionChanged += (_, _) => UpdateMonitor();
-        UpdateMonitor();
-        var format = Choice(L.FormatTitle, (int)old.Format, L.Inherit, L.OnlyIcon, L.ChargePercent, L.IconPercent);
-        int? rgb = old.ColorRgb;
-        var colors = new StackPanel { Orientation = Orientation.Horizontal };
-        var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5), Margin = new Thickness(0,0,8,0) };
-        var pick = new Button { Content = L.PickColor, Margin = new Thickness(0,0,6,0) };
-        var reset = new Button { Content = L.ThemeColor };
-        void PreviewColor() => swatch.Background = rgb is int n ?
-            new SolidColorBrush(Color.FromRgb((byte)(n >> 16), (byte)(n >> 8), (byte)n)) : dialog.Foreground;
-        pick.Click += (_, _) =>
-        {
-            using var picker = new System.Windows.Forms.ColorDialog { FullOpen = true,
-                Color = System.Drawing.Color.FromArgb((rgb ?? 0x0078D4) | unchecked((int)0xff000000)) };
-            if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK) rgb = picker.Color.ToArgb() & 0xffffff;
-            PreviewColor();
-        };
-        reset.Click += (_, _) => { rgb = null; PreviewColor(); };
-        PreviewColor();
-        colors.Children.Add(swatch);
-        colors.Children.Add(pick);
-        colors.Children.Add(reset);
-        AddField(L.DeviceColor, colors);
-        var hide = Toggle(L.HideDevice, old.Hidden);
-        var offline = Toggle(L.KeepOffline, old.KeepOffline);
-        var sleep = Toggle(L.HideSleeping, old.HideSleeping);
-        var mute = Toggle(L.Muted, old.Muted);
-        var full = Toggle(L.AlertFull, old.NotifyFull);
-        TextBox Level(string title, int value)
-        {
-            var line = new DockPanel { Margin = new Thickness(0,8,0,0) };
-            var field = new TextBox { Text = value.ToString(), MaxLength = 2, Width = 64 };
-            DockPanel.SetDock(field, Dock.Right);
-            line.Children.Add(field);
-            line.Children.Add(new Label { Content = title + " (%)", Target = field });
-            body.Children.Add(line);
-            return field;
-        }
-        var low = Level(L.LowBattery, old.Low);
-        var critical = Level(L.Critical, old.Critical);
-        var hint = new TextBlock { Text = L.LevelsHint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,14) };
-        body.Children.Add(hint);
-        var save = new Button { Content = L.SaveOptions, HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true };
-        body.Children.Add(save);
-        save.Click += (_, _) =>
-        {
-            if (!int.TryParse(low.Text, out int a) || !int.TryParse(critical.Text, out int b) || b < 1 || b >= a || a > 99)
-            {
-                hint.Foreground = Brushes.IndianRed;
-                return;
-            }
-            _host.Settings.Options[row.Id] = new(hide.IsChecked == true, sleep.IsChecked == true,
-                mute.IsChecked == true, full.IsChecked == true, a, b,
-                (Placement)where.SelectedIndex, (DeviceFormat)format.SelectedIndex,
-                monitor.SelectedIndex > 0 ? ids[monitor.SelectedIndex - 1] : null, rgb, offline.IsChecked == true);
+            _host.Settings.Options[row.Id] = options;
             _host.ApplySettings();
             UpdateDevices();
-            dialog.Close();
+            dialog.DataContext = _rows.FirstOrDefault(r => r.Id == row.Id) ?? row;
         };
-        dialog.PreviewKeyDown += (_, key) => { if (key.Key == Key.Escape) dialog.Close(); };
         dialog.ShowDialog();
     }
 
@@ -344,6 +248,7 @@ internal partial class SettingsWindow : Window
         bool light = AppsUseLightTheme();
         _rows = new ObservableCollection<DeviceRow>(_host.Devices.Select(d => new DeviceRow(d, light, this)));
         DevicesList.ItemsSource = _rows;
+        UpdateHistory();
         NoDevicesCard.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -634,16 +539,9 @@ internal partial class SettingsWindow : Window
     {
         MonitorsCard.IsEnabled = _host.Settings.ShowOnTaskbar;
         MonitorsCard.Opacity = MonitorsCard.IsEnabled ? 1 : 0.5;
-        // Разделитель есть только у блока на панели задач.
-        SeparatorCard.IsEnabled = _host.Settings.ShowOnTaskbar;
-        SeparatorCard.Opacity = SeparatorCard.IsEnabled ? 1 : 0.5;
         PositionCard.IsEnabled = _host.Settings.ShowOnTaskbar;
         PositionCard.Opacity = PositionCard.IsEnabled ? 1 : 0.5;
-        foreach (var card in new[] { ChargeCard, ScaleCard })
-        {
-            card.IsEnabled = _host.Settings.ShowOnTaskbar;
-            card.Opacity = card.IsEnabled ? 1 : 0.5;
-        }
+        TaskbarAppearance.IsEnabled = _host.Settings.ShowOnTaskbar || _host.Devices.Any(d => d.Options.OnTaskbar(false));
         MonitorChecks.IsEnabled = _host.Settings.Monitors == MonitorMode.Selected;
     }
 
@@ -653,26 +551,6 @@ internal partial class SettingsWindow : Window
         _host.Settings.Display = (DisplayMode)DisplayCombo.SelectedIndex;
         _host.ApplySettings();
         UpdateEnabledState();
-    }
-
-    private void ChargeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || ChargeCombo.SelectedIndex < 0) return;
-        _host.Settings.Charge = (ChargeDisplay)ChargeCombo.SelectedIndex;
-        _host.ApplySettings();
-    }
-
-    // Как и отступ: пока тянут — только перерисовка, сохраняем, когда ползунок оставили в покое.
-    private void ScaleSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (ScaleValue == null) return; // ещё строится окно
-        int value = (int)Math.Round(e.NewValue);
-        ScaleValue.Text = $"{value}%";
-        if (_loading) return;
-        _host.Settings.IconScale = value;
-        _host.Preview();
-        _saveOffset.Stop();
-        _saveOffset.Start();
     }
 
     private void PositionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -714,17 +592,10 @@ internal partial class SettingsWindow : Window
         _saveOffset.Start();
     }
 
-    private void SeparatorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || SeparatorCombo.SelectedIndex < 0) return;
-        _host.Settings.Separator = (SeparatorStyle)SeparatorCombo.SelectedIndex;
-        _host.ApplySettings();
-    }
-
     private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || LanguageCombo.SelectedIndex < 0) return;
-        _host.Settings.Language = (Language)LanguageCombo.SelectedIndex;
+        _host.Settings.Language = Enum.GetValues<Language>()[LanguageCombo.SelectedIndex];
         _host.LanguageChanged();
     }
 

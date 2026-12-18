@@ -69,13 +69,21 @@ internal sealed record ReportSnapshot(string Header, string Details)
 }
 
 // Keep a few confirmed samples from this run only. No HID paths, device names or extra polls.
-internal static class PhantomReadings
+internal static class ReceiverReadings
 {
     private static readonly Dictionary<int, Queue<string>> Samples = new();
 
+    internal static bool JieliG435(int? vendor, int? product, string name) =>
+        vendor == 0x4C4A && product == 0x4155 &&
+        name.Split("  (")[0].Trim().Equals("G435 Wireless Gaming Headset", StringComparison.OrdinalIgnoreCase);
+
+    private static bool Supported(int vendor, int product) =>
+        (vendor == 0x3554 && product is 0xF52D or 0xF52E) ||
+        (vendor == 0x373B && product is 0x12A7 or 0x12A8 or 0x12A9);
+
     internal static void Record(int vendor, int product, ReadOnlySpan<byte> reply, DateTime utc)
     {
-        if (vendor != 0x3554 || product is not (0xF52D or 0xF52E) || reply.Length != 17) return;
+        if (!Supported(vendor, product) || reply.Length != 17) return;
         string fields = $"{reply[6]}% state={reply[7]} extra={reply[8]:X2}{reply[9]:X2}";
         lock (Samples)
         {
@@ -88,7 +96,7 @@ internal static class PhantomReadings
     internal static string[] For(int vendor, int product)
     {
         lock (Samples)
-            return vendor == 0x3554 && Samples.TryGetValue(product, out var history)
+            return Supported(vendor, product) && Samples.TryGetValue(product, out var history)
                 ? history.ToArray() : Array.Empty<string>();
     }
 }

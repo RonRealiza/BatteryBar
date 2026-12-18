@@ -37,7 +37,7 @@ internal sealed partial class BatteryPanel
             FontSize = 11, Width = 28, Height = 28, MinWidth = 0, MinHeight = 0,
             Padding = new Thickness(0), BorderThickness = new Thickness(0),
             Background = Brushes.Transparent, Foreground = Foreground,
-            ToolTip = L.En ? "Dismiss" : "Закрыть", Focusable = false
+            ToolTip = L.CloseOptions, Focusable = false
         };
         System.Windows.Automation.AutomationProperties.SetName(close, (string)close.ToolTip);
         close.Click += (_, _) => Dismiss();

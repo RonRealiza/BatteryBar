@@ -37,8 +37,10 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
         CreateHandle(new CreateParams { Caption = "BatteryBar.Tray" });
     }
 
-    public void Update(IReadOnlyList<DeviceBattery> devices)
+    private bool _levelColors;
+    public void Update(IReadOnlyList<DeviceBattery> devices, bool levelColors)
     {
+        _levelColors = levelColors;
         _devices = devices;
         bool light = TaskbarLocator.IsLightTheme();
         var wanted = devices.Select(d => d.Id).ToHashSet();
@@ -48,10 +50,10 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
 
         foreach (var d in devices)
         {
-            string key = $"{d.Percent}|{d.State}|{d.Name}|{light}|{L.En}|{d.Sleeping}|{d.IsLow}|{d.Icon}|{d.Options.Format}|{d.Options.ColorRgb}|{Tooltip(d)}";
+            string key = $"{levelColors}|{d.LowLevel}|{d.CriticalLevel}|{d.Percent}|{d.State}|{d.Name}|{light}|{L.Current}|{d.Sleeping}|{d.IsLow}|{d.Icon}|{d.Options.Format}|{d.Options.ColorRgb}|{Tooltip(d)}";
             if (_icons.TryGetValue(d.Id, out var existing) && existing.Key == key) continue;
 
-            IntPtr icon = RenderIcon(d, light);
+            IntPtr icon = RenderIcon(d, light, levelColors);
             var data = Data(existing.Uid != 0 ? existing.Uid : UidFor(d.Id), icon, Tooltip(d));
             bool added = existing.Uid != 0 && Native.Shell_NotifyIcon(Native.NIM_MODIFY, ref data);
             if (!added) Native.Shell_NotifyIcon(Native.NIM_ADD, ref data);
@@ -107,7 +109,7 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
     /// Иконка: значок устройства сверху и полоска заряда снизу. Полоска обычного цвета темы,
     /// зелёная во время зарядки и красная при низком заряде; точный процент — в подсказке.
     /// </summary>
-    private static IntPtr RenderIcon(DeviceBattery d, bool light)
+    private static IntPtr RenderIcon(DeviceBattery d, bool light, bool levelColors)
     {
         int size = SystemInformation.SmallIconSize.Width;
 
@@ -118,6 +120,7 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
             : d.IsLow
                 ? (light ? Color.FromArgb(255, 196, 43, 28) : Color.FromArgb(255, 255, 99, 99))
                 : fg;
+        if (levelColors && OverlayStyle.LevelInk(d, light) is Color color) fg = barColor = color;
         if (d.Sleeping)
         {
             fg = Color.FromArgb(135, fg);
@@ -179,7 +182,7 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
                 Native.DestroyIcon(_icons[id].Icon);
                 _icons.Remove(id);
             }
-            Update(_devices);
+            Update(_devices, _levelColors);
         }
         else if (m.Msg == CallbackMessage && (int)m.LParam == WM_RBUTTONUP)
         {

@@ -442,11 +442,11 @@ phantomData[9] = 0x29;
 foreach (byte level in new byte[] { 40, 45, 50, 55 })
 {
     phantomData[6] = level;
-    PhantomReadings.Record(0x3554, 0xF52E, phantomData, DateTime.UtcNow);
+    ReceiverReadings.Record(0x3554, 0xF52E, phantomData, DateTime.UtcNow);
 }
-var phantomSamples = PhantomReadings.For(0x3554, 0xF52E);
+var phantomSamples = ReceiverReadings.For(0x3554, 0xF52E);
 Check(phantomSamples.Length == 3 && phantomSamples[^1].Contains("55% state=1 extra=0F29"), "Phantom raw diagnostic");
-Check(!PhantomReadings.For(0x3554, 0xF52D).Any() && !PhantomReadings.For(0x373B, 0xF52E).Any(), "diagnostics scoped by device");
+Check(!ReceiverReadings.For(0x3554, 0xF52D).Any() && !ReceiverReadings.For(0x373B, 0xF52E).Any(), "diagnostics scoped by device");
 byte[] turbo60 = new byte[64];
 new byte[] { 0x55, 0x65, 0x50, 2 }.CopyTo(turbo60, 0);
 Check(ParseV9(turbo60, true) is { Name: "MCHOSE V9 Turbo+", Percent: 80, State: ChargeState.Discharging }, "Turbo+ capture");
@@ -481,4 +481,95 @@ for (int i = 0; i < 2; i++)
 }
 Check(starts60 == 1, "no overlapping reads");
 stuck60.SetResult(1);
+Check(TelinkProvider.Model("VGN VXE75 2.4G Dongle") == "VGN VXE75", "#64 product");
+Check(TelinkProvider.Model("Wireless Gaming Keyboard") == "Wireless Gaming Keyboard", "#60 legacy product");
+Check(TelinkProvider.Model("VGN VXE75 Pro") == null && TelinkProvider.Model(null) == null, "other Telink devices");
+var x11 = new AttackSharkProvider.Confirmation("2.4G Wireless Device", "");
+byte[] x11frame = [3,0x55,0x40,1,71];
+Check(x11.Accept(x11frame) == null && x11.Accept(x11frame) is
+    { Name: "Attack Shark X11", Percent: 71, State: ChargeState.Discharging }, "#63 repeated X11");
+x11frame[3] = 3;
+Check(x11.Accept(x11frame) == null && x11.Accept(x11frame)?.State == ChargeState.Charging, "X11 charging");
+x11frame[1] = 0x4E;
+Check(x11.Accept(x11frame) == null && x11.Accept(x11frame) == null, "other FA60 model");
+Check(x11.Accept(frame) == null && x11.Accept(frame)?.Name == "Attack Shark V6", "generic V6 still detected");
+Check(ReceiverReadings.JieliG435(0x4C4A,0x4155,"G435 Wireless Gaming Headset  (4C4A:4155)"), "#62 Jieli");
+Check(!ReceiverReadings.JieliG435(0x4C4A,0x4155,"USB Audio") &&
+      !ReceiverReadings.JieliG435(0x046D,0x0ACB,"G435 Wireless Gaming Headset"), "shared Jieli ID and original G435");
+var atkRadio = Mouse("compx:373B:12A7") with { Name = "ATK F1 V3 ULTIMATE+", Percent = 95, State = ChargeState.Discharging };
+var atkCharging = atkRadio with { Id = "compx:373B:12A8", Name = "ATK F1 V3 ULTIMATE +", Percent = 83, State = ChargeState.Charging };
+var unrelated = atkRadio with { Id = "compx:373B:12AB" };
+var otherName = atkRadio with { Id = "compx:373B:12A9", Name = "Other" };
+foreach (var list27 in new[] { new System.Collections.Generic.List<DeviceBattery> { atkRadio, atkCharging },
+                               new System.Collections.Generic.List<DeviceBattery> { atkCharging, atkRadio } })
+{
+    list27.Add(unrelated);
+    list27.Add(otherName);
+    ConnectionPairs.MergeAtkF1(list27);
+    Check(list27.Count == 3 && list27.Contains(unrelated) && list27.Contains(otherName) &&
+        list27.Single(ConnectionPairs.IsAtkF1) is { Percent: 83, Id: "compx:373B:12A7" }, "#27 prefer charging");
+}
+Check(ConnectionPairs.LegacyAtkCopy(atkCharging) && !ConnectionPairs.LegacyAtkCopy(atkRadio) &&
+    !ConnectionPairs.LegacyAtkCopy(otherName), "discard old secondary ATK cache only");
+var wireless27 = new System.Collections.Generic.List<DeviceBattery> { atkRadio };
+ConnectionPairs.MergeAtkF1(wireless27);
+Check(wireless27.Single().Percent == 95 && !ConnectionPairs.IsAtkF1(otherName), "#27 unplugged");
+ReceiverReadings.Record(0x373B,0x12A7,phantomData,DateTime.UtcNow);
+Check(ReceiverReadings.For(0x373B,0x12A7).Length == 1 && !ReceiverReadings.For(0x3554,0x12A7).Any(), "ATK diagnostics scoped");
+var historyFile = System.IO.Path.Combine(AppContext.BaseDirectory, $"history-{Guid.NewGuid():N}.json");
+var history = new ChargeHistory(historyFile);
+var beginHistory = new DateTime(2026,1,1,12,0,0,DateTimeKind.Utc);
+var historyDevice = atkRadio with { Id = "private-device-id", Name = "Private title", UpdatedUtc = beginHistory };
+history.Record([historyDevice], beginHistory);
+Check(!System.IO.File.Exists(historyFile), "history opt-in only");
+history.Enabled = true;
+history.Record([historyDevice, historyDevice with { Id="stale", Stale=true },
+    historyDevice with { Id="sleep", Sleeping=true }, historyDevice with { Id="off", Offline=true }], beginHistory);
+Check(history.Read("stale", beginHistory).Length + history.Read("sleep", beginHistory).Length +
+    history.Read("off", beginHistory).Length == 0, "inactive readings excluded");
+var stored = System.IO.File.ReadAllText(historyFile);
+Check(!stored.Contains(historyDevice.Name) && !stored.Contains(historyDevice.Id), "no raw names or ids");
+for (int minute=1; minute<=30; minute++)
+{
+    var t = beginHistory.AddMinutes(minute);
+    history.Record([historyDevice with { UpdatedUtc = t, Percent = 95-minute/10 }], t);
+}
+var samplesHistory = history.Read(historyDevice.Id, beginHistory);
+Check(samplesHistory.Length == 4 && ChargeHistory.Rate(samplesHistory) == 6, "10 minute sampling and weighted rate");
+Check(history.Read(historyDevice.Id, beginHistory.AddMinutes(20)).Length == 2, "range filter");
+var chargingTime = beginHistory.AddMinutes(32);
+history.Record([historyDevice with { UpdatedUtc = chargingTime, State = ChargeState.Charging }], chargingTime);
+var reopenedHistory = new ChargeHistory(historyFile) { Enabled = true };
+reopenedHistory.Record([], chargingTime);
+var reopened = reopenedHistory.Read(historyDevice.Id, beginHistory);
+Check(reopened.Length == 5 && reopened[^1].Charging && ChargeHistory.Rate(reopened) == 6, "restart and charge");
+Check(ChargeHistory.Rate([samplesHistory[0],samplesHistory[^1]]) == null, "skip long gaps");
+reopenedHistory.Enabled = false;
+reopenedHistory.Record([historyDevice with { UpdatedUtc = beginHistory.AddDays(31) }], beginHistory.AddDays(31));
+Check(reopenedHistory.Read(historyDevice.Id, beginHistory).Length == 0, "expire after 30 days");
+history.Clear();
+Check(!System.IO.File.Exists(historyFile) && history.Read(historyDevice.Id,beginHistory).Length == 0, "clear all");
+var appearance = new OverlayStyle(SeparatorStyle.Gap, ChargeDisplay.Percent, 1, 1, null, 1, null, "Segoe UI", 1, false, false);
+Check(appearance.Spacing(false, 1) == 20 && appearance.Spacing(true,1) == 14, "classic spacing");
+Check((appearance with { Gap = 4, Separator = SeparatorStyle.Line, LineWidth = 4 }).Spacing(false, 2) == 16, "divider clearance");
+Check(appearance.Label(85) == "85%" && appearance.Label(null) == "—" &&
+    (appearance with { HidePercent = true }).Label(100) == "100", "charge label");
+var colored = new DeviceOptions(Low: 40, Critical: 15).Apply(atkRadio);
+foreach (bool light in new[] { false, true })
+{
+    var red = OverlayStyle.LevelInk(colored with { Percent = 15 }, light);
+    var amber = OverlayStyle.LevelInk(colored with { Percent = 40 }, light);
+    var green = OverlayStyle.LevelInk(colored with { Percent = 41 }, light);
+    Check(red?.R > red?.G && green?.G > green?.R && amber != red && amber != green, "device thresholds");
+    Check(OverlayStyle.LevelInk(colored with { Percent = 4, State = ChargeState.Charging }, light) == green, "charging color");
+    Check(OverlayStyle.LevelInk(colored with { Percent = null },light) == null, "unknown charge");
+}
+Check((int)Language.Russian == 1 && (int)Language.English == 2 && (int)ChargeDisplay.Both == 2, "legacy settings");
+Check((int)Language.Spanish == 4 && !Enum.IsDefined((Language)3) && Enum.GetValues<Language>()[3] == Language.Spanish, "saved language IDs and picker order");
+foreach (var (language, title) in new[] { (Language.Russian,"Оформление"), (Language.English,"Appearance"),
+    (Language.Spanish,"Apariencia") })
+{
+    L.Apply(language);
+    Check(L.AppearanceHeader == title && L.UpdateDownloading(73).Contains("73%"), "localized appearance and progress");
+}
 Console.WriteLine($"{count} checks passed");

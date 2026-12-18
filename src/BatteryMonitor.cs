@@ -238,6 +238,8 @@ internal sealed class BatteryMonitor : IDisposable
             var now = DateTime.UtcNow;
             foreach (var e in entries ?? new List<SavedEntry>())
             {
+                // Discard legacy secondary ATK entries so a stale cable icon cannot survive an upgrade.
+                if (ConnectionPairs.LegacyAtkCopy(e.Device)) continue;
                 // Старые записи Logitech без «|» в Id — от прежней версии, где Id строился по имени.
                 bool legacy = e.Device.Id.StartsWith("logi:", StringComparison.Ordinal) && !e.Device.Id.Contains('|');
                 // Первая версия модуля запоминала кабель LAMZU как lamzu:…:001C. Кабель не засыпает.

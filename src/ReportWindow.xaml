@@ -37,6 +37,8 @@
 
         <!-- Остальное появляется после выбора устройства. -->
         <StackPanel x:Name="DetailsPanel" Visibility="Collapsed">
+            <TextBlock x:Name="JieliHint" Visibility="Collapsed" TextWrapping="Wrap" Style="{StaticResource Secondary}"
+                       Text="{x:Static local:L.JieliHint}" Margin="0,6,0,4" />
             <TextBlock Style="{StaticResource Label}" Text="{x:Static local:L.ReportModel}" />
             <TextBox x:Name="ModelBox" TextChanged="Input_Changed" />
             <TextBlock Style="{StaticResource Secondary}" Margin="2,4,0,0" Text="{x:Static local:L.ReportModelHint}" />

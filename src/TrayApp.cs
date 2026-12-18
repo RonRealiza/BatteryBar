@@ -32,6 +32,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     private readonly Dictionary<string, BatteryAlerts> _alerts = new();
     private List<DeviceBattery> VisibleDevices() => _devices.Where(d => _settings.For(d.Id).Visible(d)).ToList();
     private readonly BatteryMonitor _monitor;
+    private readonly ChargeHistory _history = new(System.IO.Path.Combine(Log.Directory, "charge-history.json"));
+    ChargeHistory ISettingsHost.History => _history;
     private readonly G435Legacy _legacyHeadset = new();
     int? ISettingsHost.ReadLegacyHeadset() => _legacyHeadset.ReadOnce();
     private readonly System.Windows.Forms.Timer _topmostTimer;
@@ -123,6 +125,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new AirPodsProvider(),
             new BluetoothProvider(),
         });
+        _history.Enabled = _settings.HistoryEnabled;
+        _monitor.Updated += _history.Observe;
         _monitor.Updated += devices => _ui.Post(_ =>
         {
             if (_stopped) return;
@@ -343,7 +347,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
                     _overlays[layout.Handle] = overlay;
                 }
                 overlay.Render(groups[layout.Handle], layout.Place(_settings.Position, _settings.EdgeOffset),
-                    new OverlayStyle(_settings.Separator, _settings.Charge, _settings.IconScale / 100f));
+                    _settings.Appearance());
                 if (overlay.IsPresented) rendered.UnionWith(groups[layout.Handle].Select(d => d.Id));
             }
             catch (Exception ex)
@@ -355,7 +359,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         {
             _deviceTray.Update(visible.Where(d => TaskbarCompatibility.NeedsTray(
                 d.Options.InTray(_settings.ShowInTray), d.Options.OnTaskbar(_settings.ShowOnTaskbar),
-                rendered.Contains(d.Id))).ToList());
+                rendered.Contains(d.Id))).ToList(), _settings.LevelColors);
         }
         catch (Exception ex) { Log.Error("tray icons", ex); }
     }
@@ -430,6 +434,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
 
     void ISettingsHost.ApplySettings()
     {
+        _history.Enabled = _settings.HistoryEnabled;
         _settings.Save();
         Log.Write($"settings: display={_settings.Display} monitors={_settings.Monitors} {string.Join(",", _settings.SelectedMonitors)} hideIcon={_settings.HideAppIcon} separator={_settings.Separator} position={_settings.Position} offset={_settings.EdgeOffset} charge={_settings.Charge} scale={_settings.IconScale}");
         _tray.Visible = !_settings.HideAppIcon;
@@ -453,7 +458,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
     {
         _settings.Save();
         L.Apply(_settings.Language);
-        Log.Write($"language: {_settings.Language} (english={L.En})");
+        Log.Write($"language: {_settings.Language} ({L.Current})");
         UpdateTooltip();
         Redraw();
 

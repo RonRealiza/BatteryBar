@@ -96,8 +96,10 @@
                                           Stretch="Uniform" Height="15" VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding PercentText}" FontSize="20" FontWeight="SemiBold"
                                                Foreground="{Binding PercentBrush}" />
-                                    <Button Content="…" ToolTip="{x:Static local:L.Options}" AutomationProperties.Name="{x:Static local:L.Options}"
-                                            Margin="10,0,0,0" Padding="8,2" Click="Options_Click" />
+                                    <Button ToolTip="{x:Static local:L.Options}" AutomationProperties.Name="{x:Static local:L.Options}"
+                                            Margin="10,0,0,0" Width="30" Height="30" Padding="0" Click="Options_Click">
+                                        <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="16" />
+                                    </Button>
                                     <!-- Ручка: только за неё строку можно перетащить, чтобы поменять порядок устройств.
                                          Прозрачный фон — чтобы вся зона вокруг значка ловила мышь. -->
                                     <Border Tag="DragHandle" Background="Transparent" Cursor="SizeNS" Margin="10,-14,-16,-14"
@@ -121,6 +123,35 @@
             <Border x:Name="NoDevicesCard" Style="{StaticResource Card}">
                 <TextBlock Style="{StaticResource Secondary}" FontSize="13"
                            Text="{x:Static local:L.NoDevices}" />
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="{x:Static local:L.ClearHistory}"
+                                Click="ClearHistory_Click" Padding="12,3" />
+                        <CheckBox x:Name="HistoryCheck" Content="{x:Static local:L.History}" Click="History_Click" />
+                    </DockPanel>
+                    <TextBlock Text="{x:Static local:L.HistoryHint}" Style="{StaticResource Secondary}" Margin="30,2,0,0"/>
+                    <StackPanel x:Name="HistoryPanel" Visibility="Collapsed">
+                        <Grid Margin="0,14,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="124" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="HistoryDevice" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,8,0"
+                                      AutomationProperties.Name="{x:Static local:L.ReportDevice}" SelectionChanged="HistorySelection"/>
+                            <ComboBox x:Name="HistoryRange" Grid.Column="1" SelectedIndex="0" SelectionChanged="HistorySelection">
+                                <ComboBoxItem Content="{x:Static local:L.HistoryDay}" />
+                                <ComboBoxItem Content="{x:Static local:L.HistoryWeek}" />
+                                <ComboBoxItem Content="{x:Static local:L.HistoryMonth}" />
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock x:Name="HistoryMessage" Style="{StaticResource Secondary}" />
+                        <Canvas x:Name="HistoryPlot" Height="148" Background="Transparent" SizeChanged="HistoryResize"
+                                MouseMove="HistoryHover" MouseLeave="HistoryLeave" />
+                        <TextBlock x:Name="HistoryStats" TextWrapping="Wrap" FontSize="13" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
             <Border x:Name="TelinkCard" Style="{StaticResource Card}" Visibility="Collapsed">
                 <StackPanel>
@@ -265,6 +296,7 @@
                         <ComboBoxItem Content="{x:Static local:L.LanguageAuto}" />
                         <ComboBoxItem Content="Русский" />
                         <ComboBoxItem Content="English" />
+                        <ComboBoxItem Content="Español" />
                     </ComboBox>
                 </Grid>
             </Border>
@@ -310,65 +342,95 @@
                 </Grid>
                 </StackPanel>
             </Border>
-            <Border x:Name="SeparatorCard" Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource CardGlyph}" Text="&#xE790;" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Style="{StaticResource CardTitle}" Text="{x:Static local:L.SeparatorTitle}" />
-                        <TextBlock Style="{StaticResource Secondary}" Text="{x:Static local:L.SeparatorHint}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static local:L.StylePreview}" Style="{StaticResource Secondary}" Margin="0,0,0,8"/>
+                    <Border x:Name="PreviewSurface" CornerRadius="6" Padding="6,0" Height="60">
+                        <Image x:Name="StyleImage" Stretch="Uniform" StretchDirection="DownOnly" />
+                    </Border>
+                    <StackPanel x:Name="TaskbarAppearance" Margin="0,10,0,0">
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.Preset}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="PresetBox" AutomationProperties.Name="{x:Static local:L.Preset}" SelectionChanged="AppearanceChanged">
+                                <ComboBoxItem Content="{x:Static local:L.CustomStyle}" IsEnabled="False"/>
+                                <ComboBoxItem Content="{x:Static local:L.ClassicStyle}"/>
+                                <ComboBoxItem Content="{x:Static local:L.CompactStyle}"/>
+                                <ComboBoxItem Content="{x:Static local:L.ColorStyle}"/>
+                                <ComboBoxItem Content="{x:Static local:L.LargeStyle}"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.ChargeTitle}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ChargeCombo" AutomationProperties.Name="{x:Static local:L.ChargeTitle}" SelectionChanged="AppearanceChanged">
+                                <ComboBoxItem Content="{x:Static local:L.ChargePercent}"/>
+                                <ComboBoxItem Content="{x:Static local:L.ChargeBattery}"/>
+                                <ComboBoxItem Content="{x:Static local:L.ChargeBoth}"/>
+                                <ComboBoxItem Content="{x:Static local:L.ChargeRing}"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.IconSize}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding ElementName=ScaleSlider, Path=Value, StringFormat={}{0:0}%}"/>
+                            <Slider x:Name="ScaleSlider" Minimum="80" Maximum="150" SmallChange="5" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="{x:Static local:L.IconSize}" ValueChanged="AppearanceSlide"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.TextSize}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding ElementName=TextScaleSlider, Path=Value, StringFormat={}{0:0}%}"/>
+                            <Slider x:Name="TextScaleSlider" Minimum="80" Maximum="150" SmallChange="5" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="{x:Static local:L.TextSize}" ValueChanged="AppearanceSlide"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.FontTitle}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="FontBox" AutomationProperties.Name="{x:Static local:L.FontTitle}" SelectionChanged="AppearanceChanged">
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.WeightTitle}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="WeightBox" AutomationProperties.Name="{x:Static local:L.WeightTitle}" SelectionChanged="AppearanceChanged">
+                                <ComboBoxItem Content="{x:Static local:L.RegularWeight}"/>
+                                <ComboBoxItem Content="{x:Static local:L.MediumWeight}"/>
+                                <ComboBoxItem Content="{x:Static local:L.BoldWeight}"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.GapTitle}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding ElementName=GapSlider, Path=Value, StringFormat={}{0:0}}"/>
+                            <Slider x:Name="GapSlider" Minimum="4" Maximum="48" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="{x:Static local:L.GapTitle}" ValueChanged="AppearanceSlide"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.LineTitle}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SeparatorCombo" AutomationProperties.Name="{x:Static local:L.LineTitle}" SelectionChanged="AppearanceChanged">
+                                <ComboBoxItem Content="{x:Static local:L.SeparatorGap}"/>
+                                <ComboBoxItem Content="{x:Static local:L.SeparatorLine}"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <StackPanel x:Name="LineOptions">
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.LineSize}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding ElementName=LineSlider, Path=Value, StringFormat={}{0:0}}"/>
+                            <Slider x:Name="LineSlider" Minimum="1" Maximum="4" SmallChange="1" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    AutomationProperties.Name="{x:Static local:L.LineSize}" ValueChanged="AppearanceSlide"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <TextBlock Text="{x:Static local:L.LineColor}" Width="172" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                            <Border x:Name="LineSwatch" Width="20" Height="20" CornerRadius="10" Margin="0,0,10,0"/>
+                            <UniformGrid Columns="2">
+                                <Button Content="{x:Static local:L.PickColor}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="PickLine"/>
+                                <Button x:Name="ResetLineButton" Content="{x:Static local:L.ThemeColor}" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="ResetLine"/>
+                            </UniformGrid>
+                        </DockPanel>
+                        </StackPanel>
+                        <CheckBox x:Name="NoSign" Content="{x:Static local:L.NoSign}" Click="AppearanceClick"/>
                     </StackPanel>
-                    <ComboBox x:Name="SeparatorCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center"
-                              SelectionChanged="SeparatorCombo_SelectionChanged">
-                        <ComboBoxItem Content="{x:Static local:L.SeparatorGap}" />
-                        <ComboBoxItem Content="{x:Static local:L.SeparatorLine}" />
-                    </ComboBox>
-                </Grid>
-            </Border>
-
-            <Border x:Name="ChargeCard" Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource CardGlyph}" Text="&#xEBA7;" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Style="{StaticResource CardTitle}" Text="{x:Static local:L.ChargeTitle}" />
-                        <TextBlock Style="{StaticResource Secondary}" Text="{x:Static local:L.ChargeHint}" />
-                    </StackPanel>
-                    <ComboBox x:Name="ChargeCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center"
-                              SelectionChanged="ChargeCombo_SelectionChanged">
-                        <ComboBoxItem Content="{x:Static local:L.ChargePercent}" />
-                        <ComboBoxItem Content="{x:Static local:L.ChargeBattery}" />
-                        <ComboBoxItem Content="{x:Static local:L.ChargeBoth}" />
-                    </ComboBox>
-                </Grid>
-            </Border>
-            <Border x:Name="ScaleCard" Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="220" />
-                        <ColumnDefinition Width="52" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource CardGlyph}" Text="&#xE8E9;" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Style="{StaticResource CardTitle}" Text="{x:Static local:L.ScaleTitle}" />
-                        <TextBlock Style="{StaticResource Secondary}" Text="{x:Static local:L.ScaleHint}" />
-                    </StackPanel>
-                    <Slider x:Name="ScaleSlider" Grid.Column="2" Minimum="80" Maximum="150" SmallChange="5" LargeChange="10"
-                            TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"
-                            ValueChanged="ScaleSlider_ValueChanged" />
-                    <TextBlock x:Name="ScaleValue" Grid.Column="3" VerticalAlignment="Center" TextAlignment="Right"
-                               Style="{StaticResource Secondary}" />
-                </Grid>
+                    <CheckBox x:Name="ColorLevels" Content="{x:Static local:L.ColorLevels}" Click="AppearanceClick"/>
+                    <TextBlock Style="{StaticResource Secondary}" Text="{x:Static local:L.ColorHint}" Margin="30,0,0,0"/>
+                </StackPanel>
             </Border>
 
             <!-- Запуск -->

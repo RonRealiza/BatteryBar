@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.6.md#english">What's new in 0.4.6</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.7.md#english">What's new in 0.4.7</a>　·　<a href="#devices">Compatibility</a></p>
 
 ## Get started
 
@@ -26,14 +26,25 @@ Check which devices are charging and when each one last responded. For devices t
 
 Turn on **Battery notifications** in Settings. The default thresholds are 20% and 10%. A separate alert tells you when charging finishes. Sound is optional. Notifications pause during full-screen games.
 
-### Customize each device
+## Battery history
 
-<p align="center"><img src="docs/screenshots/settings-en.png" width="540" alt="Device list, individual settings menu and notification switches"></p>
+Enable **Battery history** in Settings and select a device. Choose 24 hours, 7 days or 30 days and hover over the chart to see a reading. Gaps mark periods without data. The chart appears after two readings, usually about 10 minutes apart.
 
-- Click **…** next to a device to choose a monitor, color and display format, adjust thresholds or mute alerts.
-- Keep your mouse on the taskbar and your headset in the tray, or use both locations. Drag devices to reorder them.
-- Click a name or icon to change it. Hide sleeping devices or keep disconnected devices dimmed for the current session.
-- Choose from six positions on Windows 11, choose separators and scale, and show percentages or battery gauges.
+<p align="center"><img src="docs/screenshots/settings-en.png" width="556" alt="Device list with settings gears and a sample 24-hour battery history"></p>
+
+Recording is off by default. History stays on this PC for up to 30 days. **Clear** deletes the history of all devices. The screenshots use sample readings.
+
+## Make BatteryBar your own
+
+**Select the gear** next to a device to set alert thresholds, pick a monitor or move it to the tray. **Save** applies the changes and keeps the window open. Click a name or icon to change it, or drag the handle to reorder devices.
+
+<p align="center"><img src="docs/screenshots/device-en.png" width="435" alt="Device settings with low and critical battery sliders, display and visibility options"></p>
+
+Under **Appearance**, try Classic, Compact, Color rings or Large. The preview updates as you adjust spacing, dividers, font and icon size. Choose a ring, a battery gauge or a number, with or without the percent sign. Color by battery level uses each device’s thresholds.
+
+<p align="center"><img src="docs/screenshots/appearance-en.png" width="540" alt="Live taskbar preview showing normal, low and critical battery colors"></p>
+
+Windows 11 offers six positions on the taskbar. You can also use separate tray icons. The interface is available in English, Russian and Spanish.
 
 <p align="center"><img src="docs/screenshots/tray.png" width="258" alt="Device icons with battery bars in the system tray"></p>
 
@@ -67,7 +78,7 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Razer wireless mice, including through the Mouse Dock Pro | ✅ tested with Basilisk V3 Pro and with Cobra Pro on a Mouse Dock Pro |
 | CompX-based mice: LAMZU TORN and Atlantis, VXE R1, VGN, io Ergo, Lunacy and others (receiver and cable) | 🧪 should work |
 | LAMZU Maya X mouse (8K receiver, 1K receiver and cable) | ✅ tested with Maya X on the 8K receiver and over the cable |
-| Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
+| Attack Shark X11, X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
 | Cidoo QK75 (`36B0:3002`) | 🧪 VIA readings, awaiting hardware confirmation |
 | Logitech G435 (`046D:0ADF`) | 🧪 approximate level based on battery voltage |
@@ -75,7 +86,7 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Razer keyboards and headsets | 🧪 should work |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
 | MCHOSE V9 Turbo+ (`3837:600A`) | 🧪 Automatic battery checks via the receiver |
-| Telink Wireless Gaming Keyboard (`320F:5088`) | 🧪 Enable in Settings for compatible receivers. Disable if keys repeat. |
+| Telink Wireless Gaming Keyboard, VGN VXE75 (`320F:5088`) | 🧪 Enable in Settings for compatible receivers. Disable if keys repeat. |
 | AULA keyboards with a 2.4G receiver (F75, F87, AU75 and others) | ✅ tested with AU75 |
 | Akko and MonsGeek keyboards with a 2.4G receiver (including magnetic ones such as Akko 5075 V5 TMR) | ✅ tested with MonsGeek |
 | Rongyuan, SONiX (including AJAZZ AK820 Pro), ASUS ROG / TUF mice and keyboards | 🧪 selected revisions |

@@ -72,7 +72,7 @@ internal sealed class CompxMouseProvider : IBatteryProvider
                     }
                     if (r == null || Parse(r) is not { } battery) continue;
 
-                    PhantomReadings.Record(dev.VendorID, dev.ProductID, r, DateTime.UtcNow);
+                    ReceiverReadings.Record(dev.VendorID, dev.ProductID, r, DateTime.UtcNow);
                     bool cable = ConnectionPairs.IsCable(dev.VendorID, dev.ProductID);
                     result.Add(new DeviceBattery(ConnectionPairs.CompxId(dev.VendorID, dev.ProductID), NameOf(dev), DeviceKind.Mouse,
                         battery.Percent, battery.State) { Transport = cable ? "USB" : "2.4" });
@@ -84,6 +84,7 @@ internal sealed class CompxMouseProvider : IBatteryProvider
                 Log.Error($"compx {key}", ex);
             }
         }
+        ConnectionPairs.MergeAtkF1(result);
         return result;
     }
 

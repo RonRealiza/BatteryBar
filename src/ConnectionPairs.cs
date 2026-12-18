@@ -7,6 +7,30 @@ namespace BatteryBar;
 // transport pairs. A generic product string such as "Mouse" is not an identity.
 internal static class ConnectionPairs
 {
+    // #27. These IDs share a product name. Which one reports charging can
+    // vary, so prefer a live charging reading without guessing the cable PID.
+    internal static bool IsAtkF1(DeviceBattery d) =>
+        d.Kind == DeviceKind.Mouse &&
+        d.Id is "compx:373B:12A7" or "compx:373B:12A8" or "compx:373B:12A9" &&
+        string.Equals(d.Name.Replace(" ", ""), "ATKF1V3ULTIMATE+", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool LegacyAtkCopy(DeviceBattery d) => IsAtkF1(d) && d.Id != "compx:373B:12A7";
+
+    internal static void MergeAtkF1(List<DeviceBattery> devices)
+    {
+        DeviceBattery? best = null;
+        static int Rank(DeviceBattery d) => d.State switch
+        {
+            ChargeState.Charging => 3, ChargeState.Full => 2, _ => 1
+        };
+        foreach (var d in devices)
+            if (IsAtkF1(d) && (best == null || Rank(d) > Rank(best))) best = d;
+        if (best == null) return;
+        int index = devices.FindIndex(IsAtkF1);
+        devices.RemoveAll(IsAtkF1);
+        devices.Insert(index, best with { Id = "compx:373B:12A7", Name = "ATK F1 V3 ULTIMATE+", Transport = null });
+    }
+
     private static readonly Dictionary<int, int> Compx = new()
     {
         [0xF50D] = 0xF50F, [0xF58A] = 0xF58C, [0xF58E] = 0xF58F,

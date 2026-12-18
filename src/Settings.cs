@@ -11,12 +11,6 @@ internal enum MonitorMode { Primary, All, Selected }
 
 internal enum DisplayMode { Taskbar, Tray, Both }
 
-/// <summary>Чем разделять устройства на панели задач.</summary>
-internal enum SeparatorStyle { Gap, Line }
-
-/// <summary>Как показывать заряд на панели задач: числом, батарейкой с тремя делениями или и тем и другим.</summary>
-internal enum ChargeDisplay { Percent, Battery, Both }
-
 /// <summary>
 /// Где на панели задач стоит блок. Слева от «Пуска»: сразу за погодой, посередине или вплотную к «Пуску».
 /// Справа: сразу за приложениями, посередине или вплотную к трею. Порядок — как в списке настроек.
@@ -28,7 +22,12 @@ internal sealed class Settings
 {
     private static readonly string FilePath = Path.Combine(Log.Directory, "settings.json");
 
-    public Language Language { get; set; } = Language.Auto;
+    // Keep saved numeric IDs stable. Retired languages use the system default.
+    public Language Language
+    {
+        get;
+        set => field = Enum.IsDefined(value) ? value : Language.Auto;
+    } = Language.Auto;
 
     /// <summary>Проверять обновления на GitHub автоматически (после запуска и раз в 12 часов).</summary>
     public bool AutoCheckUpdates { get; set; } = true;
@@ -37,6 +36,7 @@ internal sealed class Settings
 
     /// <summary>Скрыть значок самой программы в трее (настройки тогда открываются повторным запуском BatteryBar).</summary>
     public bool HideAppIcon { get; set; }
+    public bool HistoryEnabled { get; set; }
     public bool TelinkEnabled { get; set; }
     public bool AlertsEnabled { get; set; }
     public bool AlertSound { get; set; }
@@ -54,8 +54,20 @@ internal sealed class Settings
 
     public ChargeDisplay Charge { get; set; } = ChargeDisplay.Percent;
 
-    /// <summary>Размер значков и текста на панели задач, в процентах от обычного (80–150).</summary>
+    /// <summary>Старые настройки задавали один масштаб для текста и значков.</summary>
     public int IconScale { get; set; } = 100;
+    public int? TextScale { get; set; }
+    public int? DeviceGap { get; set; }
+    public int LineWidth { get; set; } = 1;
+    public int? LineColor { get; set; }
+    public string LabelFont { get; set; } = "Segoe UI";
+    public int LabelWeight { get; set; } = 1;
+    public bool LevelColors { get; set; }
+    public bool HidePercent { get; set; }
+
+    internal OverlayStyle Appearance() => new(Separator, Charge, Math.Clamp(IconScale, 80, 150) / 100f,
+        Math.Clamp(TextScale ?? IconScale, 80, 150) / 100f, DeviceGap, Math.Clamp(LineWidth, 1, 4),
+        LineColor, LabelFont, LabelWeight, LevelColors, HidePercent);
 
     private TaskbarPosition _position = TaskbarCompatibility.Classic
         ? TaskbarPosition.BeforeTray : TaskbarPosition.AfterWidgets;

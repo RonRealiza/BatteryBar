@@ -8,8 +8,8 @@
     <PackageReference Include="HidSharp" Version="2.1.0" />
     <Compile Include="../src/DeviceBattery.cs;../src/Log.cs" />
     <Compile Include="../src/Providers/TelinkProvider.cs;../src/BoundedPoll.cs" />
-    <Compile Include="../src/ReportSnapshot.cs" />
-    <Compile Include="../src/BatteryAlerts.cs" />
+    <Compile Include="../src/ReportSnapshot.cs;../src/OverlayStyle.cs;../src/L.cs" />
+    <Compile Include="../src/BatteryAlerts.cs;../src/ChargeHistory.cs" />
     <Compile Include="../src/ConnectionPairs.cs;../src/StateCheckpoint.cs;../src/Providers/LogitechProvider.cs" />
     <Compile Include="../src/TaskbarCompatibility.cs" />
     <Compile Include="../src/Providers/ReceiverLink.cs" />

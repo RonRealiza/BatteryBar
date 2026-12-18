@@ -13,9 +13,6 @@ namespace BatteryBar;
 /// мышь проходит сквозь пустые места, а устройства можно перетаскивать; фокус не забирает. Будучи дочерним, оно всегда в одном слое с панелью —
 /// не прячется под неё при клике и при открытом «Пуске».
 /// </summary>
-/// <summary>Оформление блока из настроек: разделитель, вид заряда, размер (1 = обычный).</summary>
-internal sealed record OverlayStyle(SeparatorStyle Separator, ChargeDisplay Charge, float Scale);
-
 internal sealed class OverlayWindow : Form
 {
     private const char GlyphMouse = '';
@@ -115,39 +112,39 @@ internal sealed class OverlayWindow : Form
     }
 
     private sealed record Scene(TaskbarLayout Layout, float S, Palette Colors, Fonts Fonts, float Gap, SeparatorStyle Separator,
-        ChargeDisplay Charge) : IDisposable
+        ChargeDisplay Charge, OverlayStyle Style) : IDisposable
     {
+        public float TextRow => Math.Max(VTextRow * S, Fonts.Text.Size * 1.4f);
+        public float MoreRow => Math.Max(VMoreRow * S, Fonts.Text.Size * 1.25f);
         public void Dispose()
         {
             Fonts.Text.Dispose();
             Fonts.Badge.Dispose();
+            Fonts.Format.Dispose();
         }
     }
 
-    public void Render(IReadOnlyList<DeviceBattery> devices, TaskbarLayout? layout, OverlayStyle style)
+    private static Scene Measure(IReadOnlyList<DeviceBattery> devices, TaskbarLayout layout, OverlayStyle style,
+        out List<Item> measured, out List<float> lengths, out float moreLen)
     {
-        if (layout == null || layout.SlotEnd - layout.SlotStart < 60 * layout.Dpi / 96)
-        {
-            _chargeTimer.Stop();
-            _slots.Clear();
-            _frames.Stop();
-            SetHidden();
-            return;
-        }
-
         // Масштаб — от DPI монитора и размера, выбранного в настройках; значок не больше толщины панели.
         int across = layout.Vertical ? layout.Taskbar.Width : layout.Taskbar.Height;
         float s = layout.Dpi / 96f * Math.Clamp(style.Scale, 0.8f, 1.5f);
         s = Math.Min(s, across / 26f);
         // На вертикальной панели ширина всего ~48 px — текст чуть мельче, чтобы «100%» поместилось.
+        float textScale = Math.Min(layout.Dpi / 96f * style.TextScale, across / 22f);
         float iconSize = (layout.Vertical ? 19 : 20) * s;
         float boltH = (layout.Vertical ? 11 : 13) * s;
         float batteryH = (layout.Vertical ? 13 : 16) * s;
-        var textFont = new Font(TextFontName, (layout.Vertical ? 12 : 14) * s, GraphicsUnit.Pixel);
+        bool semibold = style.Weight == 1;
+        string family = style.FontName is "Arial" or "Verdana" or "Calibri" or "Consolas" or "Tahoma"
+            ? style.FontName : semibold ? TextFontName : "Segoe UI";
+        var weight = style.Weight == 2 || (semibold && family != TextFontName) ? FontStyle.Bold : FontStyle.Regular;
+        var textFont = new Font(family, (layout.Vertical ? 12 : 14) * textScale, weight, GraphicsUnit.Pixel);
         var badgeFont = new Font(TextFontName, (layout.Vertical ? 9 : 10.5f) * s, FontStyle.Bold, GraphicsUnit.Pixel);
         var fmt = StringFormat.GenericTypographic;
 
-        var measured = new List<Item>();
+        measured = new List<Item>();
         float moreW;
         using (var probe = new Bitmap(1, 1))
         using (var pg = Graphics.FromImage(probe))
@@ -156,7 +153,7 @@ internal sealed class OverlayWindow : Form
             float Width(string text, Font font) => pg.MeasureString(text, font, PointF.Empty, fmt).Width;
             foreach (var d in devices)
             {
-                string text = d.Percent is { } p ? $"{p}%" : "—";
+                string text = style.Label(d.Percent);
                 float textW = Width(text, textFont);
                 // С батарейкой молния не нужна: зарядку показывают бегущие деления.
                 var charge = d.Options.Format == DeviceFormat.Default ? style.Charge : ChargeDisplay.Percent;
@@ -165,6 +162,7 @@ internal sealed class OverlayWindow : Form
                 float batteryW = batteryH * BatteryAspect;
                 float contentW = d.Options.Format == DeviceFormat.Icon ? 0 : charge switch
                 {
+                    ChargeDisplay.Ring => batteryH,
                     ChargeDisplay.Battery => batteryW,
                     ChargeDisplay.Both => batteryW + 5 * s + textW,
                     _ => textW + boltW,
@@ -181,6 +179,54 @@ internal sealed class OverlayWindow : Form
             moreW = Width($"+{devices.Count}", textFont); // самый длинный вариант, чтобы место точно хватило
         }
 
+        float gap = style.Spacing(layout.Vertical, s);
+        var scene = new Scene(layout, s, new Palette(layout.LightTheme, style.LevelColors), new Fonts(iconSize, boltH, textFont, badgeFont, fmt, batteryH),
+            gap, style.Separator, style.Charge, style);
+
+        // Длина устройства вдоль панели: у горизонтальной — ширина строки, у вертикальной — две строки.
+        lengths = measured.Select(it => layout.Vertical
+            ? (it.IconW > 0 ? VIconRow * s : 0) + (it.ContentW > 0 ? scene.TextRow : 0)
+            : it.IconW + (it.BadgeW > 0 ? it.BadgeW + 1 * s : 0) + (it.IconW > 0 && it.ContentW > 0 ? 5 * s : 0) + it.ContentW).ToList();
+        moreLen = layout.Vertical ? scene.MoreRow : moreW;
+        return scene;
+    }
+
+    internal static Bitmap Preview(OverlayStyle style, bool light, int dpi)
+    {
+        DeviceBattery[] devices = [
+            new("keyboard", "", DeviceKind.Keyboard, 84, ChargeState.Discharging),
+            new("mouse", "", DeviceKind.Mouse, 18, ChargeState.Discharging),
+            new("headset", "", DeviceKind.Headset, 8, ChargeState.Discharging)
+        ];
+        int height = dpi / 2;
+        var layout = new TaskbarLayout(IntPtr.Zero, "", true, new Rectangle(0,0,1000,height), false, dpi, default, default, light);
+        using var sc = Measure(devices, layout, style, out var items, out var widths, out _);
+        float x = 4 * sc.S;
+        var bmp = new Bitmap((int)Math.Ceiling(widths.Sum() + sc.Gap * (items.Count-1) + 2*x), height);
+        using var g = NewCanvas(bmp);
+        var slot = new Slot { Key = "preview", Progress = 1 };
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (i > 0 && sc.Separator == SeparatorStyle.Line)
+                DrawSeparator(g, x - sc.Gap/2, height, slot, slot, sc);
+            slot.Item = items[i];
+            DrawHorizontal(g, slot, x, height, sc, 0);
+            x += widths[i] + sc.Gap;
+        }
+        return bmp;
+    }
+
+    public void Render(IReadOnlyList<DeviceBattery> devices, TaskbarLayout? layout, OverlayStyle style)
+    {
+        if (layout == null || layout.SlotEnd - layout.SlotStart < 60 * layout.Dpi / 96)
+        {
+            _chargeTimer.Stop();
+            _slots.Clear();
+            _frames.Stop();
+            SetHidden();
+            return;
+        }
+
         // Блок переехал (например, по центру между приложениями и треем, а приложений стало больше) —
         // значки остаются на прежнем месте экрана и плавно доезжают до нового.
         if (_scene is { } old && old.Layout.Vertical == layout.Vertical && old.Layout.SlotStart != layout.SlotStart)
@@ -190,15 +236,8 @@ internal sealed class OverlayWindow : Form
                 if (slot.Pos is { } p && slot != _drag?.Slot) slot.Pos = p + shift;
         }
         _scene?.Dispose();
-        float gap = (layout.Vertical ? 14 : 20) * s;
-        _scene = new Scene(layout, s, new Palette(layout.LightTheme), new Fonts(iconSize, boltH, textFont, badgeFont, fmt, batteryH),
-            gap, style.Separator, style.Charge);
-
-        // Длина устройства вдоль панели: у горизонтальной — ширина строки, у вертикальной — две строки.
-        var lengths = measured.Select(it => layout.Vertical
-            ? ((it.IconW > 0 ? VIconRow : 0) + (it.ContentW > 0 ? VTextRow : 0)) * s
-            : it.IconW + (it.BadgeW > 0 ? it.BadgeW + 1 * s : 0) + (it.IconW > 0 && it.ContentW > 0 ? 5 * s : 0) + it.ContentW).ToList();
-        float moreLen = layout.Vertical ? VMoreRow * s : moreW;
+        _scene = Measure(devices, layout, style, out var measured, out var lengths, out float moreLen);
+        float s = _scene.S, gap = _scene.Gap;
         float avail = layout.SlotEnd - layout.SlotStart - 2 * Pad * s;
 
         // Сколько устройств влезает в данную длину.
@@ -243,7 +282,7 @@ internal sealed class OverlayWindow : Form
         EnsureFrames();
 
         // Батарейка у заряжающегося устройства «наполняется» — нужен свой неспешный таймер.
-        bool animate = style.Charge != ChargeDisplay.Percent && devices.Any(d => d.State == ChargeState.Charging);
+        bool animate = style.Charge is ChargeDisplay.Battery or ChargeDisplay.Both && devices.Any(d => d.State == ChargeState.Charging);
         if (animate && !_chargeTimer.Enabled) _chargeTimer.Start();
         else if (!animate) _chargeTimer.Stop();
     }
@@ -342,7 +381,7 @@ internal sealed class OverlayWindow : Form
     /// <summary>ContentW — ширина того, что справа от значка: процент с молнией, батарейка или батарейка с процентом.</summary>
     private sealed record Item(DeviceBattery Dev, string Text, float IconW, float BadgeW, float TextW, float BoltW, float ContentW)
     {
-        public Color Ink(Palette c) => Dev.IsLow ? c.Low :
+        public Color Ink(Palette c) => c.LevelColors && OverlayStyle.LevelInk(Dev, c.Light) is Color ink ? ink : Dev.IsLow ? c.Low :
             Dev.Options.ColorRgb is int rgb ? Color.FromArgb(rgb | unchecked((int)0xff000000)) : c.Fg;
     }
 
@@ -351,7 +390,7 @@ internal sealed class OverlayWindow : Form
     // Батарейка: ширина к высоте.
     private const float BatteryAspect = 0.56f;
 
-    private sealed record Palette(bool Light)
+    private sealed record Palette(bool Light, bool LevelColors)
     {
         public Color Fg => Light ? Color.FromArgb(235, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255);
         public Color Low => Light ? Color.FromArgb(255, 196, 43, 28) : Color.FromArgb(255, 255, 153, 164);
@@ -468,8 +507,21 @@ internal sealed class OverlayWindow : Form
             if (sc.Layout.Vertical) g.FillRectangle(hit, 0, at, across, slot.Length);
             else g.FillRectangle(hit, at, 0, slot.Length, across);
         }
-        if (sc.Layout.Vertical) DrawVertical(g, slot, at, across, sc);
-        else DrawHorizontal(g, slot, at, across, sc);
+        if (sc.Layout.Vertical)
+        {
+            var state = g.Save();
+            float needed = slot.Item is { } item ? Math.Max(item.IconW + item.BadgeW, item.ContentW)
+                : g.MeasureString(slot.More!, sc.Fonts.Text, PointF.Empty, sc.Fonts.Format).Width;
+            if (needed > across - 2)
+            {
+                g.TranslateTransform(across / 2f, 0);
+                g.ScaleTransform((across - 2) / needed, 1);
+                g.TranslateTransform(-across / 2f, 0);
+            }
+            DrawVertical(g, slot, at, across, sc);
+            g.Restore(state);
+        }
+        else DrawHorizontal(g, slot, at, across, sc, _chargePhase);
     }
 
     private static void DrawFaded(Graphics g, Image image, float opacity, Point origin = default)
@@ -728,11 +780,13 @@ internal sealed class OverlayWindow : Form
     {
         float s = sc.S;
         float length = (sc.Layout.Vertical ? 22 : 20) * s;
-        float thick = Math.Max(1, MathF.Round(s));
+        float thick = Math.Max(1, MathF.Round(s * sc.Style.LineWidth));
         // Линия видна не сильнее соседей: без этого при появлении блока успевали мелькнуть одни линии без значков.
         float opacity = Math.Min(prev.Opacity, next.Opacity);
         if (opacity <= 0) return;
-        using var brush = new SolidBrush(Fade(Color.FromArgb(sc.Layout.LightTheme ? 70 : 85, sc.Colors.Fg), opacity));
+        var ink = sc.Style.LineColor is int rgb ? Color.FromArgb(rgb | unchecked((int)0xff000000))
+            : Color.FromArgb(sc.Layout.LightTheme ? 70 : 85, sc.Colors.Fg);
+        using var brush = new SolidBrush(Fade(ink, opacity));
         float lo = (across - length) / 2f;
         // Целые пиксели — иначе сглаживание размывает линию в две бледные.
         if (sc.Layout.Vertical)
@@ -742,7 +796,7 @@ internal sealed class OverlayWindow : Form
     }
 
     /// <summary>Горизонтальная панель: значок, подпись, процент, молния — в строку.</summary>
-    private void DrawHorizontal(Graphics g, Slot slot, float x, int height, Scene sc)
+    private static void DrawHorizontal(Graphics g, Slot slot, float x, int height, Scene sc, int phase)
     {
         float s = sc.S, a = slot.Opacity * (slot.Item?.Dev.Sleeping == true ? .5f : 1f);
         var c = sc.Colors;
@@ -767,8 +821,8 @@ internal sealed class OverlayWindow : Form
         if (it.IconW > 0) cx += 5 * s;
         if (it.Dev.Options.Format == DeviceFormat.Default && sc.Charge != ChargeDisplay.Percent)
         {
-            DrawBattery(g, it, cx, height / 2f, sc, a);
-            if (sc.Charge == ChargeDisplay.Battery) return;
+            DrawBattery(g, it, cx, height / 2f, sc, a, phase);
+            if (sc.Charge != ChargeDisplay.Both) return;
             cx += f.BatteryH * BatteryAspect + 5 * s;
         }
         DrawCentered(g, it.Text, f.Text, brush, cx, height, f.Format);
@@ -783,13 +837,27 @@ internal sealed class OverlayWindow : Form
     /// Вертикальная батарейка с тремя делениями (больше 66% — три, больше 33% — два, иначе одно). При 20% и ниже — красная.
     /// Во время зарядки деления зелёные и по очереди загораются снизу вверх, начиная с текущего уровня.
     /// </summary>
-    private void DrawBattery(Graphics g, Item it, float x, float centerY, Scene sc, float opacity)
+    private static void DrawBattery(Graphics g, Item it, float x, float centerY, Scene sc, float opacity, int phase)
     {
         float s = sc.S, h = sc.Fonts.BatteryH, w = h * BatteryAspect;
         var c = sc.Colors;
         bool charging = it.Dev.State == ChargeState.Charging;
         var outline = Fade(it.Ink(c), opacity);
         var fill = Fade(charging ? c.Charge : it.Ink(c), opacity);
+
+        if (sc.Charge == ChargeDisplay.Ring)
+        {
+            float strokeWidth = Math.Max(1.5f, h * .16f);
+            var circle = new RectangleF(x + strokeWidth/2, centerY - (h-strokeWidth)/2, h-strokeWidth, h-strokeWidth);
+            using var track = new Pen(Fade(Color.FromArgb(70, c.Fg), opacity), strokeWidth);
+            g.DrawEllipse(track, circle);
+            if (it.Dev.Percent is int percent && percent > 0)
+            {
+                using var arc = new Pen(fill, strokeWidth) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                g.DrawArc(arc, circle, -90, 3.6f * percent);
+            }
+            return;
+        }
 
         float capH = Math.Max(1.5f, h * 0.11f), stroke = Math.Max(1f, 1.3f * s);
         float top = centerY - h / 2, bodyTop = top + capH;
@@ -806,7 +874,7 @@ internal sealed class OverlayWindow : Form
         {
             // Хотя бы одно деление «бежит», даже когда батарея почти полная.
             int from = Math.Min(level, 2);
-            lit = from + _chargePhase % (4 - from);
+            lit = from + phase % (4 - from);
         }
 
         float inset = stroke + Math.Max(1f, 1.1f * s), segGap = Math.Max(1f, 1.1f * s);
@@ -824,14 +892,14 @@ internal sealed class OverlayWindow : Form
     private void DrawVertical(Graphics g, Slot slot, float y, int width, Scene sc)
     {
         float s = sc.S, a = slot.Opacity * (slot.Item?.Dev.Sleeping == true ? .5f : 1f);
-        float iconRow = VIconRow * s, textRow = VTextRow * s;
+        float iconRow = VIconRow * s, textRow = sc.TextRow;
         var c = sc.Colors;
         var f = sc.Fonts;
         if (slot.Item is not { } it)
         {
             using var moreBrush = new SolidBrush(Fade(Color.FromArgb(190, c.Fg), a));
             float mw = g.MeasureString(slot.More!, f.Text, PointF.Empty, f.Format).Width;
-            DrawInRow(g, slot.More!, f.Text, moreBrush, (width - mw) / 2f, y, VMoreRow * s, f.Format);
+            DrawInRow(g, slot.More!, f.Text, moreBrush, (width - mw) / 2f, y, sc.MoreRow, f.Format);
             return;
         }
 
@@ -854,8 +922,8 @@ internal sealed class OverlayWindow : Form
         float x2 = (width - row2) / 2f;
         if (it.Dev.Options.Format == DeviceFormat.Default && sc.Charge != ChargeDisplay.Percent)
         {
-            DrawBattery(g, it, x2, y + iconRow + textRow / 2, sc, a);
-            if (sc.Charge == ChargeDisplay.Battery) return;
+            DrawBattery(g, it, x2, y + iconRow + textRow / 2, sc, a, _chargePhase);
+            if (sc.Charge != ChargeDisplay.Both) return;
             x2 += f.BatteryH * BatteryAspect + 5 * s;
         }
         DrawInRow(g, it.Text, f.Text, brush, x2, y + iconRow, textRow, f.Format);

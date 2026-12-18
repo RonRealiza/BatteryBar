@@ -58,7 +58,18 @@ internal static class DeviceReport
         {
             if (device.BluetoothName == null) sb.AppendLine($"Device: {device.Title}");
             else sb.AppendLine($"Device: Bluetooth ({(device.Connected ? "connected" : "disconnected")})");
-            foreach (var sample in PhantomReadings.For(device.VendorId ?? 0, device.ProductId ?? 0))
+            if (device.VendorId == 0x1D57 && device.ProductId == 0xFA60)
+                sb.AppendLine($"  Passive receiver: {Providers.AttackSharkProvider.LastBattery}");
+            if (device.VendorId == 0x320F && device.ProductId == 0x5088)
+                sb.AppendLine($"  Telink: {Providers.TelinkProvider.LastCheck}");
+            if (ReceiverReadings.JieliG435(device.VendorId, device.ProductId, device.Title))
+            {
+                bool reported = shown.Any(d => d.Id.StartsWith("bt:", StringComparison.Ordinal) &&
+                    !d.Offline && !d.Stale && d.Percent != null &&
+                    (d.OriginalName ?? d.Name).Contains("G435", StringComparison.OrdinalIgnoreCase));
+                sb.AppendLine($"  Jieli USB battery protocol unknown. Bluetooth G435 reading: {(reported ? "available" : "not observed")}");
+            }
+            foreach (var sample in ReceiverReadings.For(device.VendorId ?? 0, device.ProductId ?? 0))
                 sb.AppendLine($"  CompX {device.ProductId:X4} {sample}");
             if (device.VendorId is { } vid && device.ProductId is { } pid)
                 foreach (var d in DeviceList.Local.GetHidDevices(vid, pid))
