@@ -50,7 +50,8 @@ internal sealed class CompxMouseProvider : IBatteryProvider
         var result = new List<DeviceBattery>();
         // Кабели первыми: если мышь ответила по кабелю, ту же мышь по ресиверу не показываем, чтобы не было двух значков.
         var devices = DeviceList.Local.GetHidDevices()
-            .Where(d => VendorIds.Contains(d.VendorID) && IsControlInterface(d))
+            .Where(d => (VendorIds.Contains(d.VendorID) || (d.VendorID, d.ProductID) == (0x35BB, 0xD3FB))
+                && IsControlInterface(d))
             .OrderByDescending(d => ConnectionPairs.IsCable(d.VendorID, d.ProductID))
             .ToList();
         var cables = new HashSet<(int, int)>();
@@ -95,6 +96,10 @@ internal sealed class CompxMouseProvider : IBatteryProvider
         string product;
         try { product = d.GetProductName() ?? ""; }
         catch { product = ""; }
+        if ((d.VendorID, d.ProductID) == (0x373B, 0x1278) &&
+            product.Trim().Equals(ConnectionPairs.AtkReceiver, StringComparison.OrdinalIgnoreCase))
+            return ConnectionPairs.AtkReceiver;
+        if (d.VendorID == 0x35BB) return "HECATE";
         return CleanName(product);
     }
 
@@ -105,12 +110,18 @@ internal sealed class CompxMouseProvider : IBatteryProvider
         return name.Length > 0 ? name : L.GenericMouse;
     }
 
+    internal static bool Hecate(string? product, string? maker) =>
+        string.Equals(product?.Trim(), "HECATE Wireless Receiver", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(maker?.Trim(), "HECATE", StringComparison.OrdinalIgnoreCase);
+
     private static bool IsControlInterface(HidDevice d)
     {
         try
         {
             return d.GetMaxOutputReportLength() == PacketLength && d.GetMaxInputReportLength() == PacketLength
-                   && d.GetReportDescriptor().DeviceItems.Any(i => i.Usages.GetAllValues().Any(u => u == 0xFF020002));
+                   && ReceiverProvider.HasUsage(d, 0xFF020002)
+                   && (d.VendorID != 0x35BB || ReceiverProvider.HasReports(d, ReportId) &&
+                       Hecate(d.GetProductName(), d.GetManufacturer()));
         }
         catch
         {

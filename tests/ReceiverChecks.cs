@@ -491,7 +491,9 @@ Check(x11.Accept(x11frame) == null && x11.Accept(x11frame) is
 x11frame[3] = 3;
 Check(x11.Accept(x11frame) == null && x11.Accept(x11frame)?.State == ChargeState.Charging, "X11 charging");
 x11frame[1] = 0x4E;
-Check(x11.Accept(x11frame) == null && x11.Accept(x11frame) == null, "other FA60 model");
+Check(x11.Accept(x11frame) == null && x11.Accept(x11frame)?.Name == "Attack Shark X3 Max", "FA60 X3 Max");
+x11frame[1] = 0xFE;
+Check(x11.Accept(x11frame) == null && x11.Accept(x11frame) == null, "unknown FA60 model");
 Check(x11.Accept(frame) == null && x11.Accept(frame)?.Name == "Attack Shark V6", "generic V6 still detected");
 Check(ReceiverReadings.JieliG435(0x4C4A,0x4155,"G435 Wireless Gaming Headset  (4C4A:4155)"), "#62 Jieli");
 Check(!ReceiverReadings.JieliG435(0x4C4A,0x4155,"USB Audio") &&
@@ -557,6 +559,12 @@ Check(appearance.Label(85) == "85%" && appearance.Label(null) == "—" &&
 var colored = new DeviceOptions(Low: 40, Critical: 15).Apply(atkRadio);
 foreach (bool light in new[] { false, true })
 {
+    var low18 = DeviceOptions.Default.Apply(atkRadio with { Percent = 18, State = ChargeState.Discharging });
+    var amber18 = OverlayStyle.WarningInk(low18, light);
+    Check(amber18 == OverlayStyle.LevelInk(low18, light) && amber18.G > amber18.B, "low 18% amber");
+    var critical10 = low18 with { Percent = 10 };
+    Check(OverlayStyle.WarningInk(critical10, light) != amber18 &&
+        OverlayStyle.WarningInk(low18 with { CriticalLevel = 18 }, light) == OverlayStyle.WarningInk(critical10, light), "critical threshold inclusive");
     var red = OverlayStyle.LevelInk(colored with { Percent = 15 }, light);
     var amber = OverlayStyle.LevelInk(colored with { Percent = 40 }, light);
     var green = OverlayStyle.LevelInk(colored with { Percent = 41 }, light);
@@ -572,4 +580,5 @@ foreach (var (language, title) in new[] { (Language.Russian,"Оформлени�
     L.Apply(language);
     Check(L.AppearanceHeader == title && L.UpdateDownloading(73).Contains("73%"), "localized appearance and progress");
 }
+CompatibilityChecks.Run(Check);
 Console.WriteLine($"{count} checks passed");

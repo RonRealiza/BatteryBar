@@ -71,6 +71,8 @@ internal sealed partial class BatteryPanel : Window
             InitializeNotice();
             return;
         }
+        if (!SystemParameters.HighContrast)
+            SetResourceReference(ForegroundProperty, "TextFillColorPrimaryBrush");
         var content = new StackPanel { Margin = new Thickness(18,14,18,14) };
         Content = new Border { Child = content, BorderBrush = new SolidColorBrush(Color.FromArgb(95,128,128,128)), BorderThickness = new Thickness(1) };
         content.Children.Add(new TextBlock { Text = L.Quick, FontSize = 17, FontWeight = FontWeights.SemiBold });
@@ -105,6 +107,7 @@ internal sealed partial class BatteryPanel : Window
     internal void UpdateRows(IEnumerable<DeviceBattery> devices)
     {
         _rows.Children.Clear();
+        bool light = !_notice && SettingsWindow.AppsUseLightTheme();
         foreach (var d in devices)
         {
             if (_notice)
@@ -115,7 +118,9 @@ internal sealed partial class BatteryPanel : Window
             var row = new DockPanel { Margin = new Thickness(0,12,0,2), Opacity = d.Sleeping ? .65 : 1 };
             var value = new TextBlock { Text = d.Percent is int p ? $"{p}%" : "—",
                 FontWeight = FontWeights.SemiBold, FontSize = 18, VerticalAlignment = VerticalAlignment.Center };
-            if (d.IsLow) value.Foreground = Brushes.IndianRed;
+            Brush? warning = d.IsLow ? (SystemParameters.HighContrast ? SystemColors.WindowTextBrush :
+                Ink(OverlayStyle.WarningInk(d, light).ToArgb())) : null;
+            if (warning != null) value.Foreground = warning;
             DockPanel.SetDock(value, Dock.Right);
             row.Children.Add(value);
             var icon = new System.Windows.Shapes.Path { Data = DeviceIcons.Geometry(d), Width = 24, Height = 24,
@@ -135,10 +140,17 @@ internal sealed partial class BatteryPanel : Window
             var card = new StackPanel();
             card.Children.Add(row);
             if (d.Percent is int percent)
-                card.Children.Add(new ProgressBar { Value = Math.Clamp(percent, 0, 100), Height = 4,
-                    Margin = new Thickness(36,5,0,6), IsHitTestVisible = false,
-                    Foreground = d.IsLow ? Brushes.IndianRed : d.State == ChargeState.Charging ? Brushes.SeaGreen :
-                        SystemParameters.WindowGlassBrush });
+            {
+                var bar = new ProgressBar { Value = Math.Clamp(percent, 0, 100), Height = 4,
+                    Margin = new Thickness(36,5,0,6), IsHitTestVisible = false };
+                if (!SystemParameters.HighContrast)
+                {
+                    if (warning != null) bar.Foreground = warning;
+                    else if (d.State == ChargeState.Charging) bar.Foreground = Brushes.SeaGreen;
+                    else bar.SetResourceReference(ForegroundProperty, "AccentFillColorDefaultBrush");
+                }
+                card.Children.Add(bar);
+            }
             _rows.Children.Add(card);
         }
         if (_rows.Children.Count == 0) _rows.Children.Add(new TextBlock { Text = L.NoDevices, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,0) });

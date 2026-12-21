@@ -13,7 +13,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 
     internal static string? Diagnostic(ReadOnlySpan<byte> frame) =>
         frame is [3, var marker, 0x40, var state, var value]
-            ? $"FA60 battery marker={marker:X2} state={state:X2} value={value}" : null;
+            ? $"Xenta battery marker={marker:X2} state={state:X2} value={value}" : null;
 
     private sealed class Listener(HidStream stream, Confirmation confirmation) : IDisposable
     {
@@ -55,7 +55,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 
     // The first broadcast on reconnect can be a spurious 100%.
     // FA60 protocol reference: daeoxide/attackshark-battery-windows.
-    internal sealed class Confirmation(string product = "", string maker = "")
+    internal sealed class Confirmation(string product = "", string maker = "", int pid = 0xFA60)
     {
         private readonly string? _model = (product.Trim().ToUpperInvariant(), maker.Trim().ToUpperInvariant()) switch
         {
@@ -63,18 +63,50 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             ("G11 2.4G", "FURYCUBE") => "Furycube G11",
             _ => null
         };
-        // #63 shares its USB name with other FA60 mice. Only the X11 marker
-        // and two matching battery reports distinguish it from the V6.
+        // #63 shares its USB name with other FA60 mice. Check the marker too.
         private readonly bool _generic = product.Trim().Equals("2.4G Wireless Device", StringComparison.OrdinalIgnoreCase)
             && string.IsNullOrWhiteSpace(maker);
         private (byte Marker, byte State, byte Level)? _previous;
+
+        private string? Identify(byte code)
+        {
+            string label = product.Trim().ToUpperInvariant();
+            if (code == 0x47 && pid is 0xFA60 or 0x2015)
+                return label switch
+                {
+                    "IO NOVA SE V2" => "IO Nova SE V2",
+                    "IO NOVA SE" or "NOVA SE" => "IO Nova SE",
+                    _ => null
+                };
+            if (pid == 0x2015 || label.StartsWith("IO NOVA", StringComparison.Ordinal) ||
+                (pid == 0xFA61 && code != 0x10)) return null;
+            if (_model != null) return _model;
+            if (code == 0x24 && (_generic || label is "" or "V6" or "ATTACK SHARK V6")) return "Attack Shark V6";
+            if (_generic && code == 0x55) return "Attack Shark X11";
+            if (_generic && code == 0x0E) return L.GenericMouse;
+            string? model = code switch
+            {
+                0x10 => label.Contains("X6") ? "X6" : label.Contains("R1") ? "R1" : "X6 / R1",
+                0x4E => "X3 Max", 0xE5 => "V3 Pro", 0x07 => "X11 SE",
+                0xBE => "X11 Pro", 0x08 => "X8 Pro", 0x55 => "X11",
+                _ => null
+            };
+            if (model == null) return null;
+            string compact = label.Replace(" ", "");
+            string expected = model.Replace(" ", "").ToUpperInvariant();
+            return _generic || compact == expected || compact == "ATTACKSHARK" + expected ||
+                (compact is "" or "2.4GWIRELESSDEVICE" && maker.Trim().Equals("ATTACK SHARK", StringComparison.OrdinalIgnoreCase))
+                ? "Attack Shark " + model : null;
+        }
 
         public DeviceBattery? Accept(ReadOnlySpan<byte> frame)
         {
             // Non-battery events can be interleaved with two matching broadcasts.
             if (frame is [3, _, not 0x40, _, _]) return null;
             if (frame is not [3, var marker, 0x40, 1 or 2 or 3, >= 1 and <= 100] ||
-                (_model == null && !(_generic && marker == 0x55) && (marker != 0x24 || frame[3] != 1)))
+                Identify(marker) is not string model ||
+                (model == "Attack Shark V6" && frame[3] != 1) ||
+                (marker == 0x10 && _model == null && frame[4] > 10))
             {
                 _previous = null;
                 return null;
@@ -83,10 +115,16 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             bool confirmed = _previous == sample;
             _previous = sample;
             if (!confirmed) return null;
-            bool x11 = _generic && marker == 0x55;
-            string key = x11 ? "x11" : _model switch { null => "24", "Furycube G11" => "g11", _ => "x11prov2" };
-            return new("xenta:fa60:" + key, _model ?? (x11 ? "Attack Shark X11" : "Attack Shark V6"), DeviceKind.Mouse, frame[4],
-                frame[3] switch { 1 => ChargeState.Discharging, 3 => ChargeState.Charging, _ => ChargeState.Unknown });
+            string key = model switch
+            {
+                "Attack Shark X11" => "x11", "Attack Shark V6" => "24",
+                "Furycube G11" => "g11", "Attack Shark X11PRO V2" => "x11prov2",
+                _ => marker.ToString("x2")
+            };
+            int level = marker == 0x10 && _model == null ? frame[4] * 10 : frame[4];
+            return new("xenta:fa60:" + key, model, DeviceKind.Mouse, level,
+                frame[3] switch { 1 => ChargeState.Discharging, 3 => ChargeState.Charging, _ => ChargeState.Unknown })
+                { Transport = pid == 0x2015 ? "USB" : "2.4" };
         }
     }
 
@@ -94,7 +132,8 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
     {
         var present = new HashSet<string>();
         var result = new List<DeviceBattery>();
-        foreach (var dev in DeviceList.Local.GetHidDevices(0x1D57, 0xFA60))
+        foreach (var dev in DeviceList.Local.GetHidDevices(0x1D57)
+            .Where(d => d.ProductID is 0xFA60 or 0xFA61 or 0x2015).OrderBy(d => d.ProductID))
         {
             string path = dev.DevicePath;
             try
@@ -109,9 +148,9 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                         string maker;
                         try { maker = dev.GetManufacturer() ?? ""; }
                         catch (System.IO.IOException) { maker = ""; }
-                        confirm = new Confirmation(product, maker);
+                        confirm = new Confirmation(product, maker, dev.ProductID);
                     }
-                    catch (System.IO.IOException) { confirm = new Confirmation(); }
+                    catch (System.IO.IOException) { confirm = new Confirmation(pid: dev.ProductID); }
                     if (!dev.TryOpen(out var stream)) continue;
                     _listeners[path] = listener = new Listener(stream, confirm);
                 }
@@ -124,7 +163,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
         else if (LastBattery == "no active listener") LastBattery = "no battery frame observed";
         foreach (string key in _listeners.Keys.Except(present).ToArray())
             if (_listeners.Remove(key, out var old)) old.Dispose();
-        return result;
+        return result.DistinctBy(d => d.Id).ToArray();
     }
 
     public void Dispose()

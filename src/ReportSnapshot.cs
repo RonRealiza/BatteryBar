@@ -79,7 +79,8 @@ internal static class ReceiverReadings
 
     private static bool Supported(int vendor, int product) =>
         (vendor == 0x3554 && product is 0xF52D or 0xF52E) ||
-        (vendor == 0x373B && product is 0x12A7 or 0x12A8 or 0x12A9);
+        (vendor == 0x35BB && product == 0xD3FB) ||
+        (vendor == 0x373B && product is 0x1278 or 0x12A7 or 0x12A8 or 0x12A9);
 
     internal static void Record(int vendor, int product, ReadOnlySpan<byte> reply, DateTime utc)
     {

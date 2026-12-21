@@ -7,14 +7,20 @@ namespace BatteryBar;
 // transport pairs. A generic product string such as "Mouse" is not an identity.
 internal static class ConnectionPairs
 {
-    // #27. These IDs share a product name. Which one reports charging can
-    // vary, so prefer a live charging reading without guessing the cable PID.
+    // #27. The 8K receiver has a generic product string, also used by other mice.
+    internal const string AtkReceiver = "Wireless mouse 8k dongle-L";
+    private static bool IsAtkReceiver(DeviceBattery d) =>
+        d.Kind == DeviceKind.Mouse && d.Id == "compx:373B:1278" &&
+        d.Name.Equals(AtkReceiver, StringComparison.OrdinalIgnoreCase);
+
     internal static bool IsAtkF1(DeviceBattery d) =>
         d.Kind == DeviceKind.Mouse &&
         d.Id is "compx:373B:12A7" or "compx:373B:12A8" or "compx:373B:12A9" &&
         string.Equals(d.Name.Replace(" ", ""), "ATKF1V3ULTIMATE+", StringComparison.OrdinalIgnoreCase);
 
-    internal static bool LegacyAtkCopy(DeviceBattery d) => IsAtkF1(d) && d.Id != "compx:373B:12A7";
+    internal static bool LegacyAtkCopy(DeviceBattery d) =>
+        (IsAtkF1(d) && d.Id != "compx:373B:12A7") ||
+        d is { Kind: DeviceKind.Mouse, Id: "compx:373B:1278", Name: "L" };
 
     internal static void MergeAtkF1(List<DeviceBattery> devices)
     {
@@ -26,9 +32,12 @@ internal static class ConnectionPairs
         foreach (var d in devices)
             if (IsAtkF1(d) && (best == null || Rank(d) > Rank(best))) best = d;
         if (best == null) return;
+        bool paired = devices.Exists(IsAtkReceiver);
+        if (paired) devices.RemoveAll(IsAtkReceiver);
         int index = devices.FindIndex(IsAtkF1);
         devices.RemoveAll(IsAtkF1);
-        devices.Insert(index, best with { Id = "compx:373B:12A7", Name = "ATK F1 V3 ULTIMATE+", Transport = null });
+        devices.Insert(index, best with { Id = "compx:373B:12A7", Name = "ATK F1 V3 ULTIMATE+",
+            Transport = paired && best.Id == "compx:373B:12A7" ? "USB" : null });
     }
 
     private static readonly Dictionary<int, int> Compx = new()
@@ -78,6 +87,7 @@ internal static class ConnectionPairs
     internal static bool SameDevice(DeviceBattery a, DeviceBattery b)
     {
         if (a.Id == b.Id || a.Kind != b.Kind) return false;
+        if ((IsAtkReceiver(a) && IsAtkF1(b)) || (IsAtkReceiver(b) && IsAtkF1(a))) return true;
         if (RadioToCable.GetValueOrDefault(a.Id) == b.Id ||
             RadioToCable.GetValueOrDefault(b.Id) == a.Id) return true;
         if (a.Id.StartsWith("compx", StringComparison.Ordinal) || b.Id.StartsWith("compx", StringComparison.Ordinal))

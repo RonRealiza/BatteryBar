@@ -87,8 +87,7 @@ internal sealed partial class BatteryPanel
     {
         bool contrast = SystemParameters.HighContrast;
         int rgb = d.State == ChargeState.Full ? (_light ? 0x107C41 : 0x71DF9A) :
-            d.Percent <= d.CriticalLevel ? (_light ? 0xB42318 : 0xFF918B) :
-            (_light ? 0x985100 : 0xFFCA78);
+            OverlayStyle.WarningInk(d, _light).ToArgb() & 0xFFFFFF;
         Brush accent = contrast ? Foreground : Ink(rgb);
         var row = new DockPanel { Margin = new Thickness(0, _rows.Children.Count == 0 ? 2 : 14, 5, 1),
             Background = Brushes.Transparent };

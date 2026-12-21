@@ -118,7 +118,7 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
         var barColor = d.State == ChargeState.Charging
             ? (light ? Color.FromArgb(255, 15, 123, 15) : Color.FromArgb(255, 108, 203, 95))
             : d.IsLow
-                ? (light ? Color.FromArgb(255, 196, 43, 28) : Color.FromArgb(255, 255, 99, 99))
+                ? OverlayStyle.WarningInk(d, light)
                 : fg;
         if (levelColors && OverlayStyle.LevelInk(d, light) is Color color) fg = barColor = color;
         if (d.Sleeping)

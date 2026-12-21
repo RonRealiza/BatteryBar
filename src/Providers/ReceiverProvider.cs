@@ -36,6 +36,8 @@ internal sealed class ReceiverProvider : IBatteryProvider
                     (0x3837, 0x4150) when Matches(dev, "MCHOSE K7 Ultra", 0xFF010001)
                         => () => ReceiverLink.K7(dev),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
+                    (0x291D, 0x385D) when Matches(dev, "MCHOSE S9 PRO", 0xFF900001) && HasReports(dev, 0x55)
+                        => () => WithStream(s => ReadV9(s, false, true)),
                     (0x3837, 0x600A) when Matches(dev, "MCHOSE V9 Turbo+", 0xFF900001) && HasReports(dev, 0x55)
                         => () => WithStream(s => ReadV9(s, true)),
                     (0x373B, 0x1216) when Matches(dev, "NK mouse NANO dongle", 0xFF050001) => () => WithStream(ReadNano),
@@ -94,14 +96,18 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return desc.InputReports.Any(r => r.ReportID == id) && desc.OutputReports.Any(r => r.ReportID == id);
     }
 
-    private static DeviceBattery? ReadV9(HidStream stream, bool turbo)
+    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false)
     {
         var request = new byte[64];
         request[0] = 0x55;
         request[1] = 0x65;
         request[2] = 1;
-        return Exchange(stream, request, r => ParseV9(r, turbo));
+        return Exchange(stream, request, r => s9 ? ParseS9(r) : ParseV9(r, turbo));
     }
+
+    internal static DeviceBattery? ParseS9(ReadOnlySpan<byte> r) =>
+        r.Length == 64 && ParseV9(r) is { State: not ChargeState.Unknown } sample
+            ? sample with { Id = "mchose:s9pro", Name = "MCHOSE S9 PRO" } : null;
 
     internal static DeviceBattery? ParseV9(ReadOnlySpan<byte> r, bool turbo = false)
     {
@@ -150,7 +156,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
     {
         stream.WriteTimeout = 300;
         stream.Write(request);
-        var buffer = new byte[64];
+        var buffer = new byte[request.Length];
         var timer = Stopwatch.StartNew();
         while (timer.ElapsedMilliseconds < 700)
         {

@@ -156,7 +156,7 @@ internal sealed class LogitechProvider : IBatteryProvider
 
                 if (!_battery.TryGetValue(id, out var cached) || DateTime.UtcNow - cached.Read > BatteryRefresh)
                 {
-                    if (hidpp.ReadBattery(idx) is not { } fresh) continue;
+                    if (hidpp.ReadBattery(idx, longDev.ProductID) is not { } fresh) continue;
                     cached = (fresh, DateTime.UtcNow);
                     _battery[id] = cached;
                 }
@@ -179,6 +179,27 @@ internal sealed class LogitechProvider : IBatteryProvider
             }
         }
     }
+
+    // #64. PRO X Wireless (0ABA) has a different discharge curve than a mouse.
+    // Approximate G HUB's pro_x_wireless_headset_battery.xml with 10% anchors.
+    private static readonly int[] ProXMillivolts =
+        [3293, 3548, 3661, 3707, 3736, 3758, 3789, 3838, 3915, 3993, 4102];
+
+    internal static int? Estimate(int product, int mv)
+    {
+        if (mv is < 2500 or > 4500) return null;
+        if (product != 0x0ABA) return Hidpp.VoltageToPercent(mv);
+        for (int i = 1; i < ProXMillivolts.Length; i++)
+        {
+            int low = ProXMillivolts[i - 1], high = ProXMillivolts[i];
+            if (mv <= high)
+                return (i - 1) * 10 + (int)Math.Round(10.0 * Math.Max(0, mv - low) / (high - low));
+        }
+        return 100;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> Readings = new();
+    internal static string? Diagnostic(int product) => Readings.GetValueOrDefault(product);
 
     private enum Link { Online, Offline, Unknown }
 
@@ -207,8 +228,16 @@ internal sealed class LogitechProvider : IBatteryProvider
             return ok == Reply.Error ? Link.Offline : Link.Unknown;
         }
 
-        public (int? Percent, ChargeState State)? ReadBattery(byte device)
+        public (int? Percent, ChargeState State)? ReadBattery(byte device, int product)
         {
+            (int?, ChargeState)? Sample(ushort feature, int? percent, ChargeState state, int? mv = null)
+            {
+                if (percent is < 0 or > 100 || (mv != null && percent == null)) return null;
+                string source = mv == null ? "device" : $"estimate {mv} mV";
+                string level = percent.HasValue ? $"{percent}%" : "no level";
+                Readings[product] = $"{DateTime.UtcNow:HH:mm:ss} UTC HID++ {feature:X4} {source} {level} {state}";
+                return (percent, state);
+            }
             // 0x1004 Unified Battery — современные устройства, в т.ч. Pro X Superlight 2.
             byte idx = Feature(device, 0x1004);
             if (idx != 0 && Call(device, idx, 1) is { } u)
@@ -220,7 +249,7 @@ internal sealed class LogitechProvider : IBatteryProvider
                     3 => ChargeState.Full,
                     _ => ChargeState.Unknown,
                 };
-                return (u[0], state);
+                return Sample(0x1004, u[0], state);
             }
 
             // 0x1000 Battery Status — старые устройства.
@@ -234,7 +263,7 @@ internal sealed class LogitechProvider : IBatteryProvider
                     3 => ChargeState.Full,
                     _ => ChargeState.Unknown,
                 };
-                return (b[0] is > 0 and <= 100 ? b[0] : null, state);
+                return Sample(0x1000, b[0] is > 0 and <= 100 ? b[0] : null, state);
             }
 
             // 0x1001 Battery Voltage — процент считаем по напряжению.
@@ -246,7 +275,7 @@ internal sealed class LogitechProvider : IBatteryProvider
                 var state = !charging ? ChargeState.Discharging
                     : (v[2] & 0x07) == 1 ? ChargeState.Full
                     : ChargeState.Charging;
-                return (VoltageToPercent(mv), state);
+                return Sample(0x1001, Estimate(product, mv), state, mv);
             }
 
             // 0x1F20 ADC Measurement — гарнитуры Logitech G (G535, G733, Pro X): напряжение и флаги.
@@ -255,7 +284,7 @@ internal sealed class LogitechProvider : IBatteryProvider
             {
                 int mv = (adc[0] << 8) | adc[1];
                 var state = (adc[2] & 0x02) != 0 ? ChargeState.Charging : ChargeState.Discharging;
-                return (VoltageToPercent(mv), state);
+                return Sample(0x1F20, Estimate(product, mv), state, mv);
             }
 
             return null;
@@ -365,7 +394,7 @@ internal sealed class LogitechProvider : IBatteryProvider
             (3778, 40), (3751, 30), (3717, 20), (3671, 10), (3646, 5), (3579, 2), (3500, 0),
         };
 
-        private static int VoltageToPercent(int mv)
+        internal static int VoltageToPercent(int mv)
         {
             if (mv >= VoltageCurve[0].Mv) return 100;
             for (int i = 1; i < VoltageCurve.Length; i++)

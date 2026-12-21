@@ -13,6 +13,9 @@
     <Compile Include="../src/ConnectionPairs.cs;../src/StateCheckpoint.cs;../src/Providers/LogitechProvider.cs" />
     <Compile Include="../src/TaskbarCompatibility.cs" />
     <Compile Include="../src/Providers/ReceiverLink.cs" />
+    <Compile Include="../src/Providers/CompxMouseProvider.cs" />
+    <Compile Include="../src/Providers/GraphiteProvider.cs" />
+    <Compile Include="../src/Providers/MouseTelemetry.cs;../src/Providers/AudioTelemetry.cs" />
     <Compile Include="../src/Providers/G435Provider.cs" />
     <Compile Include="../src/Providers/G435Legacy.cs" />
     <Compile Include="../src/Providers/ZornherProvider.cs" />

@@ -38,6 +38,7 @@ internal sealed class Settings
     public bool HideAppIcon { get; set; }
     public bool HistoryEnabled { get; set; }
     public bool TelinkEnabled { get; set; }
+    public bool PmoEnabled { get; set; }
     public bool AlertsEnabled { get; set; }
     public bool AlertSound { get; set; }
     public bool QuickClick { get; set; }

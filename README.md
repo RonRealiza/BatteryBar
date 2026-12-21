@@ -6,7 +6,13 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Пять устройств на панели задач. Зелёная молния рядом с мышью показывает, что она заряжается."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.4.7.md">Что нового в 0.4.7</a>　·　<a href="#devices">Совместимость</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.4.8.md">Что нового в 0.4.8</a>　·　<a href="#devices">Совместимость</a></p>
+
+## Что нового в 0.4.8
+
+BatteryBar теперь учитывает приёмник 8K при объединении двух значков **ATK F1 V3 Ultimate+** и точнее оценивает заряд **Logitech PRO X Wireless** по напряжению. Низкий заряд во всех окнах отмечен янтарным цветом, критический — красным.
+
+Добавлены экспериментальные профили мышей, клавиатур и гарнитур. У **Sony PULSE Explore** виден заряд каждого наушника. Для клавиатур Telink и дополнительной проверки PMO откройте настройки. [Все изменения и ограничения](releases/v0.4.8.md)
 
 ## Начало работы
 
@@ -80,15 +86,22 @@ BatteryBar читает заряд через Bluetooth, USB и приёмник
 | Беспроводные мыши Razer, в том числе через Mouse Dock Pro | ✅ проверено на Basilisk V3 Pro и на Cobra Pro с Mouse Dock Pro |
 | Мыши на чипе CompX: LAMZU TORN и Atlantis, VXE R1, VGN, io Ergo, Lunacy и другие (ресивер и кабель) | 🧪 должно работать |
 | Мышь LAMZU Maya X (ресивер 8K, ресивер 1K и кабель) | ✅ проверено на Maya X с ресивером 8K и по кабелю |
-| Attack Shark X11, X11PRO V2 и Furycube G11 (`1D57:FA60`) | 🧪 экспериментальная поддержка через приёмник 2,4 ГГц |
+| Attack Shark X11 (`1D57:FA60`) | ✅ [подтверждено пользователем](https://github.com/RonRealiza/BatteryBar/issues/63) |
+| Attack Shark X11PRO V2 и Furycube G11 (`1D57:FA60`) | 🧪 экспериментальная поддержка через приёмник 2,4 ГГц |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 экспериментально, USB и 2,4 ГГц |
-| Cidoo QK75 (`36B0:3002`) | 🧪 чтение через VIA, нужна проверка на устройстве |
+| IO Nova SE / SE V2, Attack Shark X6, R1, X3 Max, V3 Pro, X11 SE / Pro и X8 Pro | 🧪 пассивное чтение с приёмника, для IO Nova также кабель 1D57:2015 |
+| Bloody R72 / R73 / R76 / R77 и совместимые с AJAZZ AJ139 V2 MC / V3 MC мыши | 🧪 отдельные версии приёмников |
+| HECATE G3M Pro, EWEADN S9SE, мыши Xenta с маркером `0E` | 🧪 через приёмник 2,4 ГГц |
+| MCHOSE S9 PRO и Graphite 2 Wireless | 🧪 для Graphite 2 требуется передача заряда самим приёмником |
+| CIDOO QK75 (`36B0:3002`) | 🧪 VIA, дополнительный опрос PMO включается в настройках. Нужна проверка на устройстве |
+| Logitech G735 и G325 LIGHTSPEED | 🧪 через приёмник. У G325 шаг может составлять 10% |
+| Sony PULSE Explore | 🧪 оба наушника через PlayStation Link, без заряда кейса |
 | Logitech G435 (`046D:0ADF`) | 🧪 приблизительный заряд по напряжению аккумулятора |
 | Logitech G435 (`046D:0ACB`, с 0.4.5) | 🧪 только по кнопке «Проверить заряд G435» в настройках. На время проверки прерываются звук и микрофон. Оценка хранится 15 минут. |
 | Клавиатуры и гарнитуры Razer | 🧪 должно работать |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) и MCHOSE K7 Ultra (`3837:4150`) | 🧪 экспериментальная поддержка через USB-приёмник 2,4 ГГц |
 | MCHOSE V9 Turbo+ (`3837:600A`) | 🧪 автоматический опрос через приёмник |
-| Telink Wireless Gaming Keyboard, VGN VXE75 (`320F:5088`) | 🧪 для совместимых приёмников включается в настройках. При повторении нажатий отключите опрос. |
+| Telink Wireless Gaming Keyboard, VGN VXE75 / V2, S99, V98 Pro / V2, N75 Pro, VXE V87, ATK V75X, Rainy 75 | 🧪 опрос 320F:5088 / 5055 включается в настройках. При повторении нажатий отключите опрос. |
 | Клавиатуры AULA с ресивером 2.4G (F75, F87, AU75 и другие) | ✅ проверено на AU75 |
 | Клавиатуры Akko и MonsGeek с ресивером 2.4G (в том числе магнитные, например Akko 5075 V5 TMR) | ✅ проверено на MonsGeek |
 | Мыши и клавиатуры Rongyuan, SONiX (включая AJAZZ AK820 Pro), ASUS ROG / TUF | 🧪 отдельные ревизии |

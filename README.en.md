@@ -6,7 +6,13 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.7.md#english">What's new in 0.4.7</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.8.md#english">What's new in 0.4.8</a>　·　<a href="#devices">Compatibility</a></p>
+
+## What's new in 0.4.8
+
+BatteryBar now recognizes the 8K receiver when merging duplicate **ATK F1 V3 Ultimate+** icons and uses a model-specific voltage curve for **Logitech PRO X Wireless**. Low battery levels appear in amber and critical levels in red.
+
+New experimental profiles cover mice, keyboards and headsets. **Sony PULSE Explore** shows both earbuds separately. Telink polling and the optional PMO check are available in Settings. [All changes and limitations](releases/v0.4.8.md#english)
 
 ## Get started
 
@@ -78,15 +84,22 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Razer wireless mice, including through the Mouse Dock Pro | ✅ tested with Basilisk V3 Pro and with Cobra Pro on a Mouse Dock Pro |
 | CompX-based mice: LAMZU TORN and Atlantis, VXE R1, VGN, io Ergo, Lunacy and others (receiver and cable) | 🧪 should work |
 | LAMZU Maya X mouse (8K receiver, 1K receiver and cable) | ✅ tested with Maya X on the 8K receiver and over the cable |
-| Attack Shark X11, X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
+| Attack Shark X11 (`1D57:FA60`) | ✅ [confirmed by a user](https://github.com/RonRealiza/BatteryBar/issues/63) |
+| Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
-| Cidoo QK75 (`36B0:3002`) | 🧪 VIA readings, awaiting hardware confirmation |
+| IO Nova SE / SE V2, Attack Shark X6, R1, X3 Max, V3 Pro, X11 SE / Pro and X8 Pro | 🧪 passive receiver readings, also USB 1D57:2015 for IO Nova |
+| Bloody R72 / R73 / R76 / R77 and AJAZZ AJ139 V2 MC / V3 MC compatible mice | 🧪 select receivers |
+| HECATE G3M Pro, EWEADN S9SE, Xenta mice with marker `0E` | 🧪 2.4 GHz receivers |
+| MCHOSE S9 PRO and Graphite 2 Wireless | 🧪 Graphite 2 requires spontaneous battery reports |
+| CIDOO QK75 (`36B0:3002`) | 🧪 VIA with optional PMO fallback in Settings. Awaiting hardware confirmation |
+| Logitech G735 and G325 LIGHTSPEED | 🧪 receiver, G325 may report in 10% steps |
+| Sony PULSE Explore | 🧪 both earbuds over PlayStation Link, no case level |
 | Logitech G435 (`046D:0ADF`) | 🧪 approximate level based on battery voltage |
 | Logitech G435 (`046D:0ACB`, from 0.4.5) | 🧪 Select “Check G435 battery” in Settings. Each manual check briefly interrupts audio and microphone. The estimate is kept for 15 minutes. |
 | Razer keyboards and headsets | 🧪 should work |
 | Razer Barracuda X (`1532:054E`, `1532:0550`, `1532:0552`) and MCHOSE K7 Ultra (`3837:4150`) | 🧪 experimental support via 2.4 GHz USB receiver |
 | MCHOSE V9 Turbo+ (`3837:600A`) | 🧪 Automatic battery checks via the receiver |
-| Telink Wireless Gaming Keyboard, VGN VXE75 (`320F:5088`) | 🧪 Enable in Settings for compatible receivers. Disable if keys repeat. |
+| Telink Wireless Gaming Keyboard, VGN VXE75 / V2, S99, V98 Pro / V2, N75 Pro, VXE V87, ATK V75X, Rainy 75 | 🧪 Enable 320F:5088 / 5055 polling in Settings. Disable if keys repeat. |
 | AULA keyboards with a 2.4G receiver (F75, F87, AU75 and others) | ✅ tested with AU75 |
 | Akko and MonsGeek keyboards with a 2.4G receiver (including magnetic ones such as Akko 5075 V5 TMR) | ✅ tested with MonsGeek |
 | Rongyuan, SONiX (including AJAZZ AK820 Pro), ASUS ROG / TUF mice and keyboards | 🧪 selected revisions |

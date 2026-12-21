@@ -17,13 +17,17 @@ internal sealed record OverlayStyle(SeparatorStyle Separator, ChargeDisplay Char
 
     internal string Label(int? percent) => percent is int value ? (HidePercent ? value.ToString() : $"{value}%") : "—";
 
+    internal static Color WarningInk(DeviceBattery d, bool light) =>
+        d.Percent <= d.CriticalLevel
+            ? light ? Color.FromArgb(180, 35, 24) : Color.FromArgb(255, 145, 139)
+            : light ? Color.FromArgb(152, 81, 0) : Color.FromArgb(255, 202, 120);
+
     internal static Color? LevelInk(DeviceBattery d, bool light)
     {
         if (d.Percent == null) return null;
         if (d.State is not (ChargeState.Charging or ChargeState.Full))
         {
-            if (d.Percent <= d.CriticalLevel) return light ? Color.FromArgb(187, 35, 25) : Color.FromArgb(255, 133, 133);
-            if (d.Percent <= d.LowLevel) return light ? Color.FromArgb(154, 87, 0) : Color.FromArgb(255, 195, 86);
+            if (d.IsLow) return WarningInk(d, light);
             if (d.Options.ColorRgb.HasValue) return null;
         }
         return light ? Color.FromArgb(12, 118, 70) : Color.FromArgb(93, 218, 164);

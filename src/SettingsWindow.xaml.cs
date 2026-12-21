@@ -86,6 +86,7 @@ internal partial class SettingsWindow : Window
         AutostartCheck.IsChecked = host.Autostart;
         HistoryCheck.IsChecked = host.Settings.HistoryEnabled;
         TelinkCheck.IsChecked = host.Settings.TelinkEnabled;
+        PmoCheck.IsChecked = host.Settings.PmoEnabled;
         AutoUpdateCheck.IsChecked = host.Settings.AutoCheckUpdates;
         HideIconCheck.IsChecked = host.Settings.HideAppIcon;
         AlertsCheck.IsChecked = SoundCheck.IsEnabled = host.Settings.AlertsEnabled;
@@ -106,6 +107,8 @@ internal partial class SettingsWindow : Window
         {
             if (host.Settings.TelinkEnabled || await System.Threading.Tasks.Task.Run(Providers.TelinkProvider.Present))
                 TelinkCard.Visibility = Visibility.Visible;
+            if (host.Settings.PmoEnabled || await System.Threading.Tasks.Task.Run(Providers.FamilyProvider.PmoPresent))
+                PmoCard.Visibility = Visibility.Visible;
             if (await System.Threading.Tasks.Task.Run(Providers.G435Legacy.Present) && IsVisible)
                 LegacyHeadsetCard.Visibility = Visibility.Visible;
         };
@@ -204,6 +207,13 @@ internal partial class SettingsWindow : Window
         if (_loading) return;
         _host.Settings.AutoCheckUpdates = AutoUpdateCheck.IsChecked == true;
         _host.ApplySettings();
+    }
+
+    private void Pmo_Click(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.PmoEnabled = PmoCheck.IsChecked == true;
+        _host.ApplySettings();
+        _host.RefreshNow();
     }
 
     private void Telink_Click(object sender, RoutedEventArgs e)
@@ -661,7 +671,7 @@ internal partial class SettingsWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
     }
 
-    private static bool AppsUseLightTheme()
+    internal static bool AppsUseLightTheme()
     {
         try
         {
@@ -686,10 +696,10 @@ internal partial class SettingsWindow : Window
             PercentText = d.Percent is { } p ? $"{p}%" : "—";
             Status = (owner._host.Settings.For(d.Id).Visible(d) ? "" : L.Hidden + " · ") + L.Status(d);
             bool low = d.IsLow;
-            var critical = light ? Color.FromRgb(0xC4, 0x2B, 0x1C) : Color.FromRgb(0xFF, 0x99, 0xA4);
+            var warning = OverlayStyle.WarningInk(d, light);
             var success = light ? Color.FromRgb(0x0F, 0x7B, 0x0F) : Color.FromRgb(0x6C, 0xCB, 0x5F);
-            PercentBrush = low
-                ? new SolidColorBrush(critical)
+            PercentBrush = low && !SystemParameters.HighContrast
+                ? new SolidColorBrush(Color.FromRgb(warning.R, warning.G, warning.B))
                 : owner.TryFindResource("TextFillColorPrimaryBrush") as Brush ?? (light ? Brushes.Black : Brushes.White);
             ChargeBrush = new SolidColorBrush(success);
             ChargeVisibility = d.State == ChargeState.Charging ? Visibility.Visible : Visibility.Collapsed;

@@ -9,7 +9,7 @@ using HidSharp;
 
 namespace BatteryBar.Providers;
 
-internal sealed class FamilyProvider : IBatteryProvider, IDisposable
+internal sealed class FamilyProvider(Func<bool>? pmoEnabled = null) : IBatteryProvider, IDisposable
 {
     public string Name => "families";
     public TimeSpan PollInterval => TimeSpan.FromSeconds(30);
@@ -172,7 +172,7 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
         }
     }
 
-    private static byte[]? Receive(HidStream stream, int size, Func<byte[], bool> matches, int timeout = 450)
+    internal static byte[]? Receive(HidStream stream, int size, Func<byte[], bool> matches, int timeout = 450)
     {
         var timer = Stopwatch.StartNew();
         var data = new byte[size];
@@ -202,6 +202,25 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
             Reading? Parse(byte[] r) => BatteryReports.Parse(Family.Split, r, Id(sender));
             return Receive(input, 17, r => Parse(r) != null, 650) is { } reply ? Parse(reply) : null;
         }
+    }
+
+    internal static bool PmoPresent()
+    {
+        try { return DeviceList.Local.GetHidDevices(0x36B0, 0x3002).Any(d => Matches(d, Profile.Catalog[0x36B03002])); }
+        catch (Exception ex) { Log.Error("PMO detection", ex); return false; }
+    }
+
+    internal static Reading? Pmo(Func<byte, byte[]?> send)
+    {
+        static bool Valid(byte[]? r, byte command) =>
+            r is { Length: 33 } and [0, 0xAA, var echo, 0, 0, _, _, _, 0x55, ..] && echo == command;
+        try
+        {
+            if (!Valid(send(0x10), 0x10)) return null;
+            var reply = send(0x30);
+            return Valid(reply, 0x30) && reply![9] <= 100 ? new(reply[9]) : null;
+        }
+        finally { send(0x11); }
     }
 
     private Reading? Read(HidDevice d, HidStream stream, Family f)
@@ -254,7 +273,20 @@ internal sealed class FamilyProvider : IBatteryProvider, IDisposable
                 // Require two matching readings on shared dongles and untagged Bragi replies.
                 var packet = BatteryReports.Request(f, size);
                 stream.Write(packet);
-                if (Listen() is not { } first) return null;
+                if (Listen() is not { } first)
+                {
+                    if (f != Family.ViaDongle || pmoEnabled?.Invoke() != true ||
+                        !ReceiverProvider.HasReports(d, 0)) return null;
+                    return Pmo(cmd =>
+                    {
+                        var request = new byte[33];
+                        request[1] = 0xAA;
+                        request[2] = cmd;
+                        request[5] = 0x18;
+                        stream.Write(request);
+                        return Receive(stream, 33, r => r is [0, 0xAA, var echo, ..] && echo == cmd, 600);
+                    });
+                }
                 stream.Write(packet);
                 return Listen() == first ? first : null;
             default:

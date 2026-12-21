@@ -234,9 +234,12 @@ public static class L
     public static string RefreshButton => T("Обновить сейчас", "Refresh now", "Actualizar ahora");
     public static string UpdatesTitle => T("Обновления", "Updates", "Actualizaciones");
     public static string Telink => T("Опрос клавиатуры Telink (экспериментально)", "Check Telink keyboard battery (experimental)", "Consultar batería del teclado Telink (experimental)");
-    public static string TelinkHint => T("Приёмник 320F:5088 · раз в 5 минут. Если клавиши начнут повторяться, отключите опрос.",
-        "Receiver 320F:5088 · every 5 minutes. Turn this off if keystrokes start repeating.",
-        "Receptor 320F:5088 · cada 5 minutos. Desactiva esta opción si se repiten las teclas.");
+    public static string Pmo => T("Пробовать PMO, если клавиатура 36B0:3002 не отвечает через VIA (экспериментально)",
+        "Try PMO if keyboard 36B0:3002 does not respond via VIA (experimental)",
+        "Probar PMO si el teclado 36B0:3002 no responde por VIA (experimental)");
+    public static string TelinkHint => T("320F:5088 / 5055 · раз в 5 минут. Если клавиши начнут повторяться, отключите опрос.",
+        "320F:5088 / 5055 · every 5 minutes. Turn this off if keystrokes start repeating.",
+        "320F:5088 / 5055 · cada 5 minutos. Desactiva esta opción si se repiten las teclas.");
     public static string UpdatesAuto => T("Проверять обновления автоматически", "Check for updates automatically", "Buscar actualizaciones automáticamente");
     public static string UpdateCurrent(Version v) => T($"Версия {v}", $"Version {v}", $"Versión {v}");
     public static string UpdateChecking => T("Проверяем обновления…", "Checking for updates…", "Buscando actualizaciones…");

@@ -58,10 +58,18 @@ internal static class DeviceReport
         {
             if (device.BluetoothName == null) sb.AppendLine($"Device: {device.Title}");
             else sb.AppendLine($"Device: Bluetooth ({(device.Connected ? "connected" : "disconnected")})");
-            if (device.VendorId == 0x1D57 && device.ProductId == 0xFA60)
+            if (device.VendorId == 0x1D57 && device.ProductId is 0xFA60 or 0xFA61 or 0x2015)
                 sb.AppendLine($"  Passive receiver: {Providers.AttackSharkProvider.LastBattery}");
-            if (device.VendorId == 0x320F && device.ProductId == 0x5088)
+            if (device.VendorId == 0x320F && device.ProductId is 0x5088 or 0x5055)
                 sb.AppendLine($"  Telink: {Providers.TelinkProvider.LastCheck}");
+            if (device.VendorId == 0x046D && device.ProductId is int logi &&
+                Providers.LogitechProvider.Diagnostic(logi) is { } reading)
+                sb.AppendLine($"  Last Logitech reading: {reading}");
+            if (device.VendorId == 0x10D6 && device.ProductId == 0x4801 &&
+                device.Title.StartsWith("Graphite 2 Wireless", StringComparison.OrdinalIgnoreCase))
+                sb.AppendLine($"  Passive Graphite: {Providers.GraphiteProvider.LastCheck}");
+            if (device.VendorId == 0x25A7 && device.ProductId == 0xFA70)
+                sb.AppendLine($"  CompX keyboard: {KeyboardFeature()}");
             if (ReceiverReadings.JieliG435(device.VendorId, device.ProductId, device.Title))
             {
                 bool reported = shown.Any(d => d.Id.StartsWith("bt:", StringComparison.Ordinal) &&
@@ -202,6 +210,33 @@ internal static class DeviceReport
         {
             return Environment.OSVersion.VersionString;
         }
+    }
+
+    // #67: only when the user selects this receiver for a report. Never read
+    // keyboard input, dump the payload or interpret unknown bytes as a level.
+    private static string KeyboardFeature()
+    {
+        try
+        {
+            foreach (var d in DeviceList.Local.GetHidDevices(0x25A7, 0xFA70))
+            {
+                if (d.GetMaxFeatureReportLength() != 8 || d.GetMaxInputReportLength() != 0 ||
+                    d.GetMaxOutputReportLength() != 0 || !Providers.ReceiverProvider.HasUsage(d, 0xFF020002) ||
+                    !d.GetReportDescriptor().FeatureReports.Any(r => r.ReportID == 6) ||
+                    !string.Equals(d.GetManufacturer()?.Trim(), "Compx", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!d.TryOpen(out var s)) return "feature 06 unavailable";
+                using (s)
+                {
+                    var data = new byte[8];
+                    data[0] = 6;
+                    s.GetFeature(data);
+                    if (data[0] != 6) return "unexpected feature ID";
+                    return data.Skip(1).All(b => b == 0) ? "feature 06 empty" : "feature 06 contains data, layout unknown";
+                }
+            }
+        }
+        catch (Exception) { return "feature 06 read failed"; }
+        return "no matching feature 06";
     }
 
     private static string Safe(Func<string> f)

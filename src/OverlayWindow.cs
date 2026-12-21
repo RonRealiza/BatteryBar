@@ -381,7 +381,7 @@ internal sealed class OverlayWindow : Form
     /// <summary>ContentW — ширина того, что справа от значка: процент с молнией, батарейка или батарейка с процентом.</summary>
     private sealed record Item(DeviceBattery Dev, string Text, float IconW, float BadgeW, float TextW, float BoltW, float ContentW)
     {
-        public Color Ink(Palette c) => c.LevelColors && OverlayStyle.LevelInk(Dev, c.Light) is Color ink ? ink : Dev.IsLow ? c.Low :
+        public Color Ink(Palette c) => c.LevelColors && OverlayStyle.LevelInk(Dev, c.Light) is Color ink ? ink : Dev.IsLow ? OverlayStyle.WarningInk(Dev, c.Light) :
             Dev.Options.ColorRgb is int rgb ? Color.FromArgb(rgb | unchecked((int)0xff000000)) : c.Fg;
     }
 
@@ -393,7 +393,6 @@ internal sealed class OverlayWindow : Form
     private sealed record Palette(bool Light, bool LevelColors)
     {
         public Color Fg => Light ? Color.FromArgb(235, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255);
-        public Color Low => Light ? Color.FromArgb(255, 196, 43, 28) : Color.FromArgb(255, 255, 153, 164);
         public Color Charge => Light ? Color.FromArgb(255, 15, 123, 15) : Color.FromArgb(255, 108, 203, 95);
     }
 
@@ -834,7 +833,7 @@ internal sealed class OverlayWindow : Form
     }
 
     /// <summary>
-    /// Вертикальная батарейка с тремя делениями (больше 66% — три, больше 33% — два, иначе одно). При 20% и ниже — красная.
+    /// Вертикальная батарейка с тремя делениями (больше 66% — три, больше 33% — два, иначе одно). Цвет предупреждения зависит от порогов устройства.
     /// Во время зарядки деления зелёные и по очереди загораются снизу вверх, начиная с текущего уровня.
     /// </summary>
     private static void DrawBattery(Graphics g, Item it, float x, float centerY, Scene sc, float opacity, int phase)
