@@ -80,6 +80,10 @@ internal partial class SettingsWindow
         canvas.Height = _points.Length < 2 ? 0 : 148;
         _summary = _points.Length > 0 ? Describe(_points[^1]) : "";
         HistoryStats.Text = _summary;
+        CyclePanel.Visibility = _points.Length >= 2 ? Visibility.Visible : Visibility.Collapsed;
+        var cycles = ChargeHistory.RecentCycles(_points);
+        CycleStats.Visibility = cycles.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        CycleStats.Text = string.Join(Environment.NewLine, cycles.Select(c => L.CycleRow(c.Start, c.Active, c.Drop)));
         if (_points.Length < 2) return;
 
         void Label(string text, double x, double y, double align)

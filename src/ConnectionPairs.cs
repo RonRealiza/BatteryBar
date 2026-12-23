@@ -32,7 +32,14 @@ internal static class ConnectionPairs
         foreach (var d in devices)
             if (IsAtkF1(d) && (best == null || Rank(d) > Rank(best))) best = d;
         if (best == null) return;
-        bool paired = devices.Exists(IsAtkReceiver);
+        var radio = devices.Find(IsAtkReceiver);
+        bool paired = radio != null;
+        // #27: cable voltage can jump on plug-in. Use only a simultaneous
+        // receiver reading, never a cached or extrapolated percentage.
+        if (best is { Id: "compx:373B:12A7", State: ChargeState.Charging, Percent: int usb } &&
+            radio is { State: ChargeState.Discharging, Stale: false, Offline: false, Sleeping: false, Percent: > 0 and <= 100 } &&
+            usb - radio.Percent >= 10)
+            best = best with { Percent = radio.Percent };
         if (paired) devices.RemoveAll(IsAtkReceiver);
         int index = devices.FindIndex(IsAtkF1);
         devices.RemoveAll(IsAtkF1);

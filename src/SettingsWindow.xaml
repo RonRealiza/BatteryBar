@@ -150,6 +150,11 @@
                         <Canvas x:Name="HistoryPlot" Height="148" Background="Transparent" SizeChanged="HistoryResize"
                                 MouseMove="HistoryHover" MouseLeave="HistoryLeave" />
                         <TextBlock x:Name="HistoryStats" TextWrapping="Wrap" FontSize="13" Margin="0,6,0,0"/>
+                    <StackPanel x:Name="CyclePanel" Margin="0,12,0,0" Visibility="Collapsed">
+                        <TextBlock Text="{x:Static local:L.CycleHeading}" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="CycleStats" Margin="0,4,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="21"/>
+                        <TextBlock Text="{x:Static local:L.CycleHint}" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                    </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Border>

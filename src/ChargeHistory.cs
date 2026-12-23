@@ -116,6 +116,47 @@ internal sealed class ChargeHistory(string path)
         }
     }
 
+    internal readonly record struct Cycle(DateTime Start, TimeSpan Active, int Drop);
+
+    // Both ends must be observed. Exclude gaps, sleep and periods of unknown
+    // state, and discard spans with an unobserved recharge.
+    internal static Cycle[] RecentCycles(IReadOnlyList<ChargePoint> points)
+    {
+        var cycles = new List<Cycle>();
+        DateTime? start = null;
+        bool seenCharge = false;
+        TimeSpan active = TimeSpan.Zero;
+        int drop = 0;
+        for (int i = 0; i < points.Count; i++)
+        {
+            var p = points[i];
+            if (p.Charging)
+            {
+                if (start.HasValue && active >= TimeSpan.FromMinutes(30) && drop > 0)
+                    cycles.Add(new(start.Value, active, drop));
+                start = null;
+                active = TimeSpan.Zero;
+                drop = 0;
+                seenCharge = true;
+                continue;
+            }
+            if (!seenCharge || p.State != ChargeState.Discharging) continue;
+            start ??= p.Utc;
+            var previous = points[i - 1];
+            if (previous.State != ChargeState.Discharging) continue;
+            if (p.Level > previous.Level + 2)
+            {
+                seenCharge = false;
+                start = null;
+                continue;
+            }
+            if (!p.Follows(previous)) continue;
+            active += p.Utc - previous.Utc;
+            drop += previous.Level - p.Level;
+        }
+        return cycles.TakeLast(2).Reverse().ToArray();
+    }
+
     // Weight by observed time. Never interpolate across a suspension or recharge.
     internal static double? Rate(IReadOnlyList<ChargePoint> points)
     {

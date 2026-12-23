@@ -21,9 +21,9 @@ internal sealed class AulaProvider : IBatteryProvider
     private const byte CmdBattery = 0x4A;
     private const byte StateBattery = 0x01, StateCable = 0x10;
 
-    // Утилиты для F75/F87 считают, что с кабелем уровень всегда 100. У AU75 он настоящий и растёт по мере зарядки
-    // (96, 97…), поэтому берём его; последний заряд от батареи — только если с кабелем пришло что-то странное.
+    // Some firmware reports 100 on external power regardless of battery level.
     private int? _lastLevel;
+    internal static volatile string LastCheck = "no reply";
     private string? _lastRaw;
 
     public string Name => "aula";
@@ -42,7 +42,16 @@ internal sealed class AulaProvider : IBatteryProvider
                 using (stream)
                 {
                     // Первый вопрос после сна клавиатуры иногда остаётся без ответа — переспрашиваем один раз.
-                    var r = Request(stream) ?? Request(stream);
+                    var r = Request(stream, 0);
+                    // #81: try the single-packet variant if the normal query
+                    // times out or returns the firmware's possible 100% placeholder.
+                    if (r == null || r[5] == 100)
+                    {
+                        var alternate = Request(stream, 1);
+                        LastCheck = $"4A/00 {Describe(r)}, 4A/01 {Describe(alternate)}";
+                        r = Choose(r, alternate);
+                    }
+                    else LastCheck = $"4A/00 {Describe(r)}";
                     string raw = r == null ? "no reply" : string.Join(" ", r.Take(8).Select(b => b.ToString("X2")));
                     if (raw != _lastRaw)
                     {
@@ -84,7 +93,7 @@ internal sealed class AulaProvider : IBatteryProvider
         int? level = r[5] is >= 1 and <= 100 ? r[5] : null;
         if (r[6] == StateCable)
         {
-            int? shown = level ?? _lastLevel;
+            int? shown = level == 100 && _lastLevel != 100 ? null : level ?? _lastLevel;
             return new("aula:keyboard", "AULA", DeviceKind.Keyboard, shown,
                 shown >= 100 ? ChargeState.Full : ChargeState.Charging);
         }
@@ -95,30 +104,38 @@ internal sealed class AulaProvider : IBatteryProvider
             r[6] == StateBattery ? ChargeState.Discharging : ChargeState.Unknown);
     }
 
-    private static byte[]? Request(HidStream stream)
+    private static string Describe(byte[]? r) => r == null ? "no reply" : $"{r[5]}% state={r[6]:X2}";
+
+    internal static byte[]? Choose(byte[]? first, byte[]? alternate) =>
+        alternate is [0x13, 0x4A or 0xCA, _, _, _, >= 1 and <= 100, 1 or 0x10 or 0x11, ..] &&
+        (first == null || first[5] == 100 && alternate[5] < 100) ? alternate : first;
+
+    private static byte[]? Request(HidStream stream, byte count)
     {
         // Ответы на прошлые вопросы и нажатия клавиш из этой же коллекции нам не нужны.
         var rx = new byte[PacketLength];
         stream.ReadTimeout = 1;
-        try { while (stream.Read(rx, 0, rx.Length) > 0) { } }
+        try { for (int i = 0; i < 32 && stream.Read(rx, 0, rx.Length) > 0; i++) { } }
         catch (TimeoutException) { }
 
         var tx = new byte[PacketLength];
         tx[0] = ReportId;
         tx[1] = CmdBattery;
+        tx[2] = count;
         tx[PacketLength - 1] = Checksum(tx);
         stream.WriteTimeout = 300;
         stream.Write(tx);
 
         stream.ReadTimeout = 100;
         var sw = Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < 400)
+        while (sw.ElapsedMilliseconds < (count == 0 ? 400 : 1200))
         {
             int n;
             try { n = stream.Read(rx, 0, rx.Length); }
             catch (TimeoutException) { continue; }
             // В ответе у команды бывает выставлен старший бит.
-            if (n == PacketLength && rx[0] == ReportId && (rx[1] & 0x7F) == CmdBattery && rx[PacketLength - 1] == Checksum(rx))
+            if (n == PacketLength && rx[0] == ReportId && (rx[1] & 0x7F) == CmdBattery &&
+                (rx[^1] == Checksum(rx) || (count == 1 && rx[^1] == 0 && rx[2] == 1 && rx[3] == 0 && rx[4] == 2)))
                 return rx;
         }
         return null;

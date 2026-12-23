@@ -15,6 +15,7 @@
     <Compile Include="../src/Providers/ReceiverLink.cs" />
     <Compile Include="../src/Providers/CompxMouseProvider.cs" />
     <Compile Include="../src/Providers/GraphiteProvider.cs" />
+    <Compile Include="../src/Providers/AkkoProvider.cs" />
     <Compile Include="../src/Providers/MouseTelemetry.cs;../src/Providers/AudioTelemetry.cs" />
     <Compile Include="../src/Providers/G435Provider.cs" />
     <Compile Include="../src/Providers/G435Legacy.cs" />

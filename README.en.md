@@ -6,13 +6,13 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.8.md#english">What's new in 0.4.8</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.9.md#english">What's new in 0.4.9</a>　·　<a href="#devices">Compatibility</a></p>
 
-## What's new in 0.4.8
+## What's new in 0.4.9
 
-BatteryBar now recognizes the 8K receiver when merging duplicate **ATK F1 V3 Ultimate+** icons and uses a model-specific voltage curve for **Logitech PRO X Wireless**. Low battery levels appear in amber and critical levels in red.
+Enable **Battery history** to compare the last two completed periods **Between charges** in the selected range. BatteryBar shows recorded time in use and battery drain, excluding long gaps.
 
-New experimental profiles cover mice, keyboards and headsets. **Sony PULSE Explore** shows both earbuds separately. Telink polling and the optional PMO check are available in Settings. [All changes and limitations](releases/v0.4.8.md#english)
+Added experimental receiver support for Dark Project HS5 and 32C2:0064 mice, along with updated keyboard, mouse and headset polling. [All changes and limitations](releases/v0.4.9.md#english)
 
 ## Get started
 
@@ -36,7 +36,9 @@ Turn on **Battery notifications** in Settings. The default thresholds are 20% an
 
 Enable **Battery history** in Settings and select a device. Choose 24 hours, 7 days or 30 days and hover over the chart to see a reading. Gaps mark periods without data. The chart appears after two readings, usually about 10 minutes apart.
 
-<p align="center"><img src="docs/screenshots/settings-en.png" width="556" alt="Device list with settings gears and a sample 24-hour battery history"></p>
+<p align="center"><img src="docs/screenshots/settings-en.png" width="556" alt="24-hour headset battery chart comparing two completed periods between charges"></p>
+
+**Between charges** shows the start time, recorded time in use, percentage points consumed and average drain per hour. BatteryBar needs to observe both charging sessions, at least 30 minutes of use and a drop in charge. Gaps longer than 16 minutes are excluded. Try the 7-day or 30-day view if a single day contains too few readings.
 
 Recording is off by default. History stays on this PC for up to 30 days. **Clear** deletes the history of all devices. The screenshots use sample readings.
 
@@ -89,7 +91,9 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
 | IO Nova SE / SE V2, Attack Shark X6, R1, X3 Max, V3 Pro, X11 SE / Pro and X8 Pro | 🧪 passive receiver readings, also USB 1D57:2015 for IO Nova |
 | Bloody R72 / R73 / R76 / R77 and AJAZZ AJ139 V2 MC / V3 MC compatible mice | 🧪 select receivers |
-| HECATE G3M Pro, EWEADN S9SE, Xenta mice with marker `0E` | 🧪 2.4 GHz receivers |
+| Attack Shark G3 Pro (`1D57:FA60`, marker `0E`) | ✅ [level confirmed](https://github.com/RonRealiza/BatteryBar/issues/68) |
+| HECATE G3M Pro, EWEADN S9SE, 2.4G Mouse (`32C2:0064`) | 🧪 2.4 GHz receivers |
+| Dark Project HS5 and Attack Shark X98 Pro | 🧪 receivers only, X98 Pro wired level unavailable |
 | MCHOSE S9 PRO and Graphite 2 Wireless | 🧪 Graphite 2 requires spontaneous battery reports |
 | CIDOO QK75 (`36B0:3002`) | 🧪 VIA with optional PMO fallback in Settings. Awaiting hardware confirmation |
 | Logitech G735 and G325 LIGHTSPEED | 🧪 receiver, G325 may report in 10% steps |

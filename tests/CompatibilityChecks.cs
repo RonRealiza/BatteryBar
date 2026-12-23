@@ -8,14 +8,64 @@ internal static class CompatibilityChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        ChargePoint Point(int minute, int percent, ChargeState state = ChargeState.Discharging) =>
+            new(day.AddMinutes(minute), percent, state);
+        ChargePoint[] history =
+        [
+            Point(0, 90, ChargeState.Charging), Point(10, 90), Point(20, 89), Point(30, 88),
+            Point(80, 84), Point(90, 83), Point(100, 82, ChargeState.Charging),
+            Point(110, 100, ChargeState.Full), Point(120, 99), Point(130, 97), Point(140, 96), Point(150, 94),
+            Point(160, 94, ChargeState.Charging)
+        ];
+        var periods = ChargeHistory.RecentCycles(history);
+        check(periods.Length == 2 && periods[0].Drop == 5 && periods[1].Drop == 3 &&
+            periods.All(p => p.Active == TimeSpan.FromMinutes(30)), "cycles newest first, gap excluded");
+        check(ChargeHistory.RecentCycles(history[1..^1]).Length == 0, "partial periods");
+        check(ChargeHistory.RecentCycles(history[..4].Append(history[6]).ToArray()).Length == 0, "short discharge");
+        var interrupted = history.ToArray();
+        interrupted[4] = Point(80, 96);
+        check(ChargeHistory.RecentCycles(interrupted).Length == 1, "missed recharge");
+        check(ChargeHistory.RecentCycles(history[..6].Concat(history).ToArray()).Length <= 2, "limited history");
+        check(ReceiverProvider.BlkIds([0x55], []) && ReceiverProvider.BlkIds([0x55], [0x55]) &&
+            !ReceiverProvider.BlkIds([0x55], [0x41]) && !ReceiverProvider.BlkIds([], []), "BLK report IDs");
+        var hs = new byte[64];
+        hs[0] = 0x55; hs[1] = 0x65; hs[2] = 1;
+        check(ReceiverProvider.ParseHs5(hs) == null, "HS5 echo");
+        hs[3] = 28;
+        check(ReceiverProvider.ParseHs5(hs) is { Percent: 28, State: ChargeState.Unknown } &&
+            ReceiverProvider.ParseHs5(hs[..4]) == null, "#75 HS5 level");
+        hs[3] = 255;
+        check(ReceiverProvider.ParseHs5(hs) == null, "HS5 invalid");
+        check(ReceiverProvider.ParseB5([181,5,148,4,53,9,64,56])?.Percent == 64 &&
+            ReceiverProvider.ParseB5([181,103,0,0,0,0,0,47])?.Percent == 47, "#83 B5");
+        check(ReceiverProvider.ParseB5([181,5,144,4,53,9,64,56]) == null &&
+            ReceiverProvider.ParseB5([181,5,148,4,53,9,255,56]) == null, "wrong B5 page or level");
+        byte[] full = [19,74,1,0,2,100,1];
+        byte[] valid = [19,74,1,0,2,62,1];
+        check(AulaProvider.Choose(full, valid) == valid && AulaProvider.Choose(valid, full) == valid &&
+            AulaProvider.Choose(full, null) == full, "#81 alternate request");
+        check(new AulaProvider().Parse([19,74,1,0,2,100,16]) is { Percent: null, State: ChargeState.Charging }, "AULA placeholder");
+        var rk = new byte[65];
+        rk[1] = rk[2] = 52; rk[4] = rk[5] = rk[6] = 1;
+        check(AkkoProvider.RoyuanLevel(rk) == 52, "#78 ROYUAN without bit 0");
+        rk[1] = 247;
+        check(AkkoProvider.RoyuanLevel(rk) == null, "ROYUAN echo");
+        var novaV2 = new AttackSharkProvider.Confirmation("IO Nova SE V2", "IO Nova");
+        byte[] alt = [3,0x47,0x41,1,54];
+        check(novaV2.Accept([3,0x47,0x40,1,54]) == null && novaV2.Accept(alt) == null &&
+            novaV2.Accept(alt)?.Percent == 54, "#65 separate Xenta events");
         var cable = new DeviceBattery("compx:373B:12A7", "ATK F1 V3 ULTIMATE+", DeviceKind.Mouse, 95, ChargeState.Charging);
         var radio = cable with { Id = "compx:373B:1278", Name = "Wireless mouse 8k dongle-L", Percent = 75, State = ChargeState.Discharging };
         foreach (var pair in new[] { new List<DeviceBattery> { cable, radio }, new List<DeviceBattery> { radio, cable } })
         {
             ConnectionPairs.MergeAtkF1(pair);
-            check(pair.Single() is { Percent: 95, Transport: "USB" }, "#27 prefer 12A7 over 1278");
+            check(pair.Single() is { Percent: 75, Transport: "USB", State: ChargeState.Charging }, "#27 cable spike");
         }
         check(ConnectionPairs.SameDevice(radio, cable) && ConnectionPairs.SameDevice(cable, radio), "#27 stale copy");
+        var stalePair = new List<DeviceBattery> { radio with { Stale = true }, cable };
+        ConnectionPairs.MergeAtkF1(stalePair);
+        check(stalePair.Single().Percent == 95, "ATK ignore stale receiver");
         check(!ConnectionPairs.SameDevice(radio with { Name = "Other" }, cable), "1278 product required");
         check(ConnectionPairs.LegacyAtkCopy(radio with { Name = "L" }) &&
             !ConnectionPairs.LegacyAtkCopy(radio with { Name = "Other" }), "old 1278 cache");
@@ -56,7 +106,7 @@ internal static class CompatibilityChecks
             return receiver.Accept(data);
         }
         var nova = Confirm("IO Nova SE V2", 0x47, 86);
-        check(Confirm("2.4G Wireless Device", 14, 56) is { Percent: 56, Id: "xenta:fa60:0e" } &&
+        check(Confirm("2.4G Wireless Device", 14, 56) is { Percent: 56, Id: "xenta:fa60:0e", Name: "Attack Shark G3 Pro" } &&
             Confirm("Other", 14, 56) == null, "#68 0E");
         check(nova is { Name: "IO Nova SE V2", Percent: 86 }, "#65 Nova SE V2");
         check(Confirm("IO Nova SE", 0x47, 86, 0x2015)?.Id == nova?.Id, "Nova USB/radio");

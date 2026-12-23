@@ -60,14 +60,25 @@ internal sealed class AkkoProvider : IBatteryProvider
                     // (у Akko 5075 V5 TMR там 0), поэтому не смотрим на него. Сразу после включения ресивер отвечает
                     // нулевым зарядом, пока устройство его не прислало, — такой не показываем.
                     if (r == null) continue;
-                    var (keyboard, keyboardCharging, mouse) = Read(r);
                     string id = $"akko:{dev.VendorID:X4}:{dev.ProductID:X4}";
+                    if (dev.VendorID == RongYuanVendorId && dev.ProductID == 0x4011 &&
+                        string.Equals(dev.GetProductName()?.Trim(), "2.4G Wireless Keyboard", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(dev.GetManufacturer()?.Trim(), "ROYUAN", StringComparison.OrdinalIgnoreCase) &&
+                        ReceiverProvider.HasUsage(dev, 0xFFFF0002))
+                    {
+                        // #78. Some 4011 receivers don't set bit 0 of byte 7.
+                        // Both the ID and product string are shared across keyboards.
+                        if (RoyuanLevel(r) is int p)
+                            result.Add(new(id, "ROYUAN 2.4G", DeviceKind.Keyboard, p, ChargeState.Unknown)
+                                { Transport = "2.4" });
+                        continue;
+                    }
+                    var (keyboard, keyboardCharging, mouse) = Read(r);
                     if (keyboard is { } k)
                         result.Add(new DeviceBattery(id, NameOf(dev), DeviceKind.Keyboard,
                             k, keyboardCharging ? ChargeState.Charging : ChargeState.Discharging));
                     if (mouse is { } m)
                         result.Add(new DeviceBattery(id + ":mouse", NameOf(dev), DeviceKind.Mouse, m, ChargeState.Discharging));
-                    if (result.Count > 0) break; // у ресивера одна клавиатура и одна мышь
                 }
             }
             catch (Exception ex)
@@ -75,8 +86,12 @@ internal sealed class AkkoProvider : IBatteryProvider
                 Log.Error("akko", ex);
             }
         }
-        return result;
+        return result.DistinctBy(d => d.Id).ToArray();
     }
+
+    internal static int? RoyuanLevel(ReadOnlySpan<byte> r) =>
+        r.Length == 65 && r is [0, not 0xF7, >= 1 and <= 100, ..] &&
+        ((r[7] & 1) != 0 || r[6] == 1 || r[1] == r[2]) ? r[2] : null;
 
     /// <summary>Заряд клавиатуры (и идёт ли зарядка) и мыши из ответа ресивера (с номером отчёта в [0]); null — нет на связи.</summary>
     private static (int? Keyboard, bool KeyboardCharging, int? Mouse) Read(byte[] r)

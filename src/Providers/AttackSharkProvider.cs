@@ -12,13 +12,14 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
     internal static volatile string LastBattery = "no battery frame observed";
 
     internal static string? Diagnostic(ReadOnlySpan<byte> frame) =>
-        frame is [3, var marker, 0x40, var state, var value]
-            ? $"Xenta battery marker={marker:X2} state={state:X2} value={value}" : null;
+        frame is [3, var marker, 0x40 or 0x41, var state, var value]
+            ? $"Xenta battery marker={marker:X2} event={frame[2]:X2} state={state:X2} value={value}" : null;
 
     private sealed class Listener(HidStream stream, Confirmation confirmation) : IDisposable
     {
         private readonly Confirmation _confirmation = confirmation;
         private long _nextLog;
+        private long _lastSample;
 
         public DeviceBattery? Drain()
         {
@@ -31,13 +32,16 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 try { n = stream.Read(frame, 0, frame.Length); }
                 catch (TimeoutException)
                 {
-                    if (i == 0) _confirmation.Accept([]);
                     break;
                 }
                 if (n <= 0) break;
+                // Allow sparse broadcasts across monitor ticks, but never
+                // confirm an old sample after a long pause.
+                if (Environment.TickCount64 - _lastSample > 30000) _confirmation.Accept([]);
                 confirmed = _confirmation.Accept(frame.AsSpan(0, n)) ?? confirmed;
                 if (Diagnostic(frame.AsSpan(0, n)) is { } info)
                 {
+                    _lastSample = Environment.TickCount64;
                     LastBattery = info;
                     if (Environment.TickCount64 < _nextLog) continue;
                     Log.Write(info);
@@ -66,7 +70,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
         // #63 shares its USB name with other FA60 mice. Check the marker too.
         private readonly bool _generic = product.Trim().Equals("2.4G Wireless Device", StringComparison.OrdinalIgnoreCase)
             && string.IsNullOrWhiteSpace(maker);
-        private (byte Marker, byte State, byte Level)? _previous;
+        private (byte Marker, byte Event, byte State, byte Level)? _previous;
 
         private string? Identify(byte code)
         {
@@ -83,7 +87,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             if (_model != null) return _model;
             if (code == 0x24 && (_generic || label is "" or "V6" or "ATTACK SHARK V6")) return "Attack Shark V6";
             if (_generic && code == 0x55) return "Attack Shark X11";
-            if (_generic && code == 0x0E) return L.GenericMouse;
+            if (_generic && code == 0x0E) return "Attack Shark G3 Pro";
             string? model = code switch
             {
                 0x10 => label.Contains("X6") ? "X6" : label.Contains("R1") ? "R1" : "X6 / R1",
@@ -102,8 +106,9 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
         public DeviceBattery? Accept(ReadOnlySpan<byte> frame)
         {
             // Non-battery events can be interleaved with two matching broadcasts.
-            if (frame is [3, _, not 0x40, _, _]) return null;
-            if (frame is not [3, var marker, 0x40, 1 or 2 or 3, >= 1 and <= 100] ||
+            if (frame is [3, _, not 0x40, _, _] &&
+                !(frame is [3, 0x47, 0x41, _, _] && Identify(0x47) != null)) return null;
+            if (frame is not [3, var marker, 0x40 or 0x41, 1 or 2 or 3, >= 1 and <= 100] ||
                 Identify(marker) is not string model ||
                 (model == "Attack Shark V6" && frame[3] != 1) ||
                 (marker == 0x10 && _model == null && frame[4] > 10))
@@ -111,7 +116,7 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 _previous = null;
                 return null;
             }
-            var sample = (marker, frame[3], frame[4]);
+            var sample = (marker, frame[2], frame[3], frame[4]);
             bool confirmed = _previous == sample;
             _previous = sample;
             if (!confirmed) return null;

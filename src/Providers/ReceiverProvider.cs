@@ -12,6 +12,8 @@ namespace BatteryBar.Providers;
 internal sealed class ReceiverProvider : IBatteryProvider
 {
     private readonly HashSet<string> _silent = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), string> Diagnostics = new();
+    internal static string? LastCheck(int vid, int pid) => Diagnostics.GetValueOrDefault((vid, pid));
     public string Name => "receivers";
     public TimeSpan PollInterval => TimeSpan.FromSeconds(15);
 
@@ -36,8 +38,13 @@ internal sealed class ReceiverProvider : IBatteryProvider
                     (0x3837, 0x4150) when Matches(dev, "MCHOSE K7 Ultra", 0xFF010001)
                         => () => ReceiverLink.K7(dev),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
-                    (0x291D, 0x385D) when Matches(dev, "MCHOSE S9 PRO", 0xFF900001) && HasReports(dev, 0x55)
+                    (0x291D, 0x385D) when Matches(dev, "MCHOSE S9 PRO", 0xFF900001) && BlkInterface(dev)
                         => () => WithStream(s => ReadV9(s, false, true)),
+                    (0x10D6, 0xB011) when (Matches(dev, "HS5", 0xFF900001) ||
+                        Matches(dev, "DP-HS-1015", 0xFF900001)) && BlkInterface(dev)
+                        => () => WithStream(s => Exchange(s, BlkRequest(), ParseHs5, 1200)),
+                    (0x32C2, 0x0064) when Matches(dev, "2.4G Mouse", 0xFFB50001) && HasReports(dev, 0xB5)
+                        => () => WithStream(s => Exchange(s, [0xB5, 5, 0, 0, 0, 0, 0, 0], ParseB5, 1200)),
                     (0x3837, 0x600A) when Matches(dev, "MCHOSE V9 Turbo+", 0xFF900001) && HasReports(dev, 0x55)
                         => () => WithStream(s => ReadV9(s, true)),
                     (0x373B, 0x1216) when Matches(dev, "NK mouse NANO dongle", 0xFF050001) => () => WithStream(ReadNano),
@@ -45,7 +52,12 @@ internal sealed class ReceiverProvider : IBatteryProvider
                     _ => null
                 };
                 if (read == null) continue;
-                if (read() is { } battery)
+                var key = (dev.VendorID, dev.ProductID);
+                bool observe = key is (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064);
+                if (observe) Diagnostics[key] = "matched, query incomplete";
+                var reading = read();
+                if (observe) Diagnostics[key] = reading == null ? "no valid reply or open failed" : $"valid reply {reading.Percent}%";
+                if (reading is { } battery)
                 {
                     _silent.Remove(dev.DevicePath);
                     result.Add(battery);
@@ -62,6 +74,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
     {
         bool lengths = usage switch
         {
+            0xFFB50001 => d.GetMaxInputReportLength() == 8 && d.GetMaxOutputReportLength() == 8,
             0xFFFF0002 => d.GetMaxFeatureReportLength() == 65 && d.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase),
             0xFF010001 => d.GetMaxFeatureReportLength() == 65 && d.GetMaxInputReportLength() == 65 && d.GetMaxOutputReportLength() == 65,
             _ => d.GetMaxInputReportLength() == 64 && d.GetMaxOutputReportLength() == 64
@@ -96,14 +109,46 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return desc.InputReports.Any(r => r.ReportID == id) && desc.OutputReports.Any(r => r.ReportID == id);
     }
 
-    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false)
+    // #68 and #75: Windows reports 64 bytes out even when HidSharp omits
+    // output IDs. Accept that case only on the named FF90 64/64 interfaces.
+    private static bool BlkInterface(HidDevice d)
+    {
+        var desc = d.GetReportDescriptor();
+        return BlkIds(desc.InputReports.Select(r => r.ReportID), desc.OutputReports.Select(r => r.ReportID));
+    }
+
+    internal static bool BlkIds(IEnumerable<byte> input, IEnumerable<byte> output) =>
+        input.Contains((byte)0x55) && (!output.Any() || output.Contains((byte)0x55));
+
+    internal static DeviceBattery? ParseHs5(ReadOnlySpan<byte> r) =>
+        r.Length == 64 && r is [0x55, 0x65, 1, >= 1 and <= 100, ..]
+            ? new("hs5:b011", "Dark Project HS5", DeviceKind.Headset, r[3], ChargeState.Unknown)
+                { Transport = "2.4" } : null;
+
+    internal static DeviceBattery? ParseB5(ReadOnlySpan<byte> r)
+    {
+        int level = r switch
+        {
+            [0xB5, 5, 0x94, 4, _, _, var p, _] => p,
+            [0xB5, 0x67, _, _, _, _, _, var p] => p,
+            _ => -1
+        };
+        return level is >= 0 and <= 100
+            ? new("b5:32c2:0064", L.GenericMouse, DeviceKind.Mouse, level, ChargeState.Unknown)
+                { Transport = "2.4" } : null;
+    }
+
+    private static byte[] BlkRequest()
     {
         var request = new byte[64];
         request[0] = 0x55;
         request[1] = 0x65;
         request[2] = 1;
-        return Exchange(stream, request, r => s9 ? ParseS9(r) : ParseV9(r, turbo));
+        return request;
     }
+
+    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false) =>
+        Exchange(stream, BlkRequest(), r => s9 ? ParseS9(r) : ParseV9(r, turbo), s9 ? 1200 : 700);
 
     internal static DeviceBattery? ParseS9(ReadOnlySpan<byte> r) =>
         r.Length == 64 && ParseV9(r) is { State: not ChargeState.Unknown } sample
@@ -152,15 +197,15 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return new("nk:1216", "NK NANO", DeviceKind.Mouse, level, state);
     }
 
-    internal static T Exchange<T>(HidStream stream, byte[] request, Func<ReadOnlySpan<byte>, T> parse)
+    internal static T Exchange<T>(HidStream stream, byte[] request, Func<ReadOnlySpan<byte>, T> parse, int timeout = 700)
     {
         stream.WriteTimeout = 300;
         stream.Write(request);
         var buffer = new byte[request.Length];
         var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < 700)
+        while (timer.ElapsedMilliseconds < timeout)
         {
-            stream.ReadTimeout = Math.Max(1, 700 - (int)timer.ElapsedMilliseconds);
+            stream.ReadTimeout = Math.Max(1, timeout - (int)timer.ElapsedMilliseconds);
             try
             {
                 int n = stream.Read(buffer, 0, buffer.Length);

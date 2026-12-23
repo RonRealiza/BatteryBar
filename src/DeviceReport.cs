@@ -70,6 +70,14 @@ internal static class DeviceReport
                 sb.AppendLine($"  Passive Graphite: {Providers.GraphiteProvider.LastCheck}");
             if (device.VendorId == 0x25A7 && device.ProductId == 0xFA70)
                 sb.AppendLine($"  CompX keyboard: {KeyboardFeature()}");
+            if (device.VendorId == 0x3554 && device.ProductId == 0xFA09)
+                sb.AppendLine($"  AULA: {Providers.AulaProvider.LastCheck}");
+            if ((device.VendorId, device.ProductId) is (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064))
+                sb.AppendLine($"  Receiver query: {Providers.ReceiverProvider.LastCheck(device.VendorId.Value, device.ProductId.Value) ?? "no matching query this session"}");
+            if (device.VendorId == 0x3151 && device.ProductId == 0x4015)
+                sb.AppendLine("  ROYUAN USB keyboard: wired battery command unknown. Select 3151:4011 for radio diagnostics.");
+            if (device.VendorId == 0x040B && device.ProductId == 0x0897)
+                sb.AppendLine("  XiiSound USB audio: no verified battery command. If available, check the Windows Bluetooth reading.");
             if (ReceiverReadings.JieliG435(device.VendorId, device.ProductId, device.Title))
             {
                 bool reported = shown.Any(d => d.Id.StartsWith("bt:", StringComparison.Ordinal) &&

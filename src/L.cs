@@ -42,6 +42,18 @@ public static class L
     public static string HistoryRate => T("Средний расход", "Average drain", "Consumo medio");
     public static string HistoryLast => T("Последняя зарядка", "Last charge", "Última carga");
     public static string HistoryUnit => T("п. п./ч", "pp/h", "pp/h");
+    public static string CycleHeading => T("Между зарядками", "Between charges", "Entre cargas");
+    public static string CycleHint => T(
+        "Учитываются два последних завершённых периода работы от 30 минут. Паузы дольше 16 минут исключаются.",
+        "Includes the last two completed periods of at least 30 minutes. Gaps longer than 16 minutes are excluded.",
+        "Se incluyen los dos últimos períodos completos de al menos 30 minutos. Se excluyen las pausas de más de 16 minutos.");
+    public static string CycleRow(DateTime start, TimeSpan active, int drop)
+    {
+        string time = $"{(int)active.TotalHours}:{active.Minutes:00}";
+        string usage = T($"{time} в работе", $"{time} in use", $"{time} de uso");
+        string points = T("п. п.", "pp", "p. p.");
+        return $"{start.ToLocalTime():dd.MM HH:mm}    ·    {usage}    ·    −{drop} {points}    ·    {drop / active.TotalHours:0.##} {HistoryUnit}";
+    }
     public static string Quick => T("Обзор заряда", "Battery overview", "Resumen de batería");
     public static string QuickClick => T("Левый клик в трее открывает обзор заряда", "Left-click a tray icon to open the overview", "Abrir el resumen con un clic izquierdo en el icono de la bandeja");
     public static string Alerts => T("Уведомления о заряде", "Battery notifications", "Avisos de batería");
