@@ -19,6 +19,7 @@ namespace BatteryBar.Providers;
 /// </remarks>
 internal sealed class CompxMouseProvider : IBatteryProvider
 {
+    private readonly ConnectionPairs.AtkTransition _atk = new();
     private static readonly int[] VendorIds = { 0x3554, 0x373B };
     private const int PacketLength = 17;
     private const byte ReportId = 0x08;
@@ -85,7 +86,7 @@ internal sealed class CompxMouseProvider : IBatteryProvider
                 Log.Error($"compx {key}", ex);
             }
         }
-        ConnectionPairs.MergeAtkF1(result);
+        _atk.Merge(result, Environment.TickCount64);
         return result;
     }
 

@@ -24,9 +24,15 @@ internal sealed class ReceiverProvider : IBatteryProvider
         {
             try
             {
+                bool openFailed = false;
+                int replySize = 0;
                 DeviceBattery? WithStream(Func<HidStream, DeviceBattery?> query)
                 {
-                    if (!dev.TryOpen(out var stream)) return null;
+                    if (!dev.TryOpen(out var stream))
+                    {
+                        openFailed = true;
+                        return null;
+                    }
                     using (stream) return query(stream);
                 }
                 Func<DeviceBattery?>? read = (dev.VendorID, dev.ProductID) switch
@@ -39,7 +45,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
                         => () => ReceiverLink.K7(dev),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE S9 PRO", 0xFF900001) && BlkInterface(dev)
-                        => () => WithStream(s => ReadV9(s, false, true)),
+                        => () => WithStream(s => ReadV9(s, false, true, size => replySize = size)),
                     (0x10D6, 0xB011) when (Matches(dev, "HS5", 0xFF900001) ||
                         Matches(dev, "DP-HS-1015", 0xFF900001)) && BlkInterface(dev)
                         => () => WithStream(s => Exchange(s, BlkRequest(), ParseHs5, 1200)),
@@ -51,12 +57,26 @@ internal sealed class ReceiverProvider : IBatteryProvider
                     (0x3151, 0x402D) when Matches(dev, "AJAZZ 2.4G 8K", 0xFFFF0002) => () => WithStream(ReadAjazz),
                     _ => null
                 };
-                if (read == null) continue;
+                if (read == null)
+                {
+                    if ((dev.VendorID, dev.ProductID) == (0x291D, 0x385D) &&
+                        string.Equals(dev.GetProductName()?.Trim(), "Hide Wireless", StringComparison.OrdinalIgnoreCase))
+                        Diagnostics[(0x291D, 0x385D)] = "Hide Wireless: unsupported profile, query skipped";
+                    continue;
+                }
                 var key = (dev.VendorID, dev.ProductID);
                 bool observe = key is (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064);
                 if (observe) Diagnostics[key] = "matched, query incomplete";
-                var reading = read();
-                if (observe) Diagnostics[key] = reading == null ? "no valid reply or open failed" : $"valid reply {reading.Percent}%";
+                DeviceBattery? reading;
+                try { reading = read(); }
+                catch (Exception ex)
+                {
+                    if (observe) Diagnostics[key] = $"query failed: {ex.GetType().Name}";
+                    throw;
+                }
+                if (observe) Diagnostics[key] = openFailed ? "open failed" :
+                    reading != null ? $"valid reply {reading.Percent}%" :
+                    replySize > 0 ? $"unrecognized battery reply ({replySize} bytes)" : "opened, no valid battery reply";
                 if (reading is { } battery)
                 {
                     _silent.Remove(dev.DevicePath);
@@ -147,8 +167,12 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return request;
     }
 
-    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false) =>
-        Exchange(stream, BlkRequest(), r => s9 ? ParseS9(r) : ParseV9(r, turbo), s9 ? 1200 : 700);
+    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false, Action<int>? onReply = null) =>
+        Exchange(stream, BlkRequest(), r =>
+        {
+            onReply?.Invoke(r.Length);
+            return s9 ? ParseS9(r) : ParseV9(r, turbo);
+        }, s9 ? 1200 : 700);
 
     internal static DeviceBattery? ParseS9(ReadOnlySpan<byte> r) =>
         r.Length == 64 && ParseV9(r) is { State: not ChargeState.Unknown } sample

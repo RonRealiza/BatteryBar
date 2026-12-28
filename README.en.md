@@ -6,13 +6,15 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.4.9.md#english">What's new in 0.4.9</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.5.0.md#english">What's new in 0.5.0</a>　·　<a href="#devices">Compatibility</a></p>
 
-## What's new in 0.4.9
+## What's new in 0.5.0
 
-Enable **Battery history** to compare the last two completed periods **Between charges** in the selected range. BatteryBar shows recorded time in use and battery drain, excluding long gaps.
+See which devices have verified support in **Settings → Devices**. If the battery level matches your device, select **Confirm compatibility**, enter the model and connection type, then review the public issue before posting it on GitHub.
 
-Added experimental receiver support for Dark Project HS5 and 32C2:0064 mice, along with updated keyboard, mouse and headset polling. [All changes and limitations](releases/v0.4.9.md#english)
+<p align="center"><img src="docs/screenshots/confirm-en.png" width="410" alt="Compatibility preview for a HyperX Cloud III Wireless headset connected over 2.4 GHz"></p>
+
+Expand **Windows devices** to find a receiver, refresh the list or report a problem. [Device changes and limitations](releases/v0.5.0.md#english)
 
 ## Get started
 
@@ -36,7 +38,7 @@ Turn on **Battery notifications** in Settings. The default thresholds are 20% an
 
 Enable **Battery history** in Settings and select a device. Choose 24 hours, 7 days or 30 days and hover over the chart to see a reading. Gaps mark periods without data. The chart appears after two readings, usually about 10 minutes apart.
 
-<p align="center"><img src="docs/screenshots/settings-en.png" width="556" alt="24-hour headset battery chart comparing two completed periods between charges"></p>
+<p align="center"><img src="docs/screenshots/settings-en.png" width="556" alt="Device support status and battery history between charges"></p>
 
 **Between charges** shows the start time, recorded time in use, percentage points consumed and average drain per hour. BatteryBar needs to observe both charging sessions, at least 30 minutes of use and a drop in charge. Gaps longer than 16 minutes are excluded. Try the 7-day or 30-day view if a single day contains too few readings.
 
@@ -128,7 +130,7 @@ Open **Device not detected or not working correctly?** in Settings. Select the d
 <details>
 <summary>Preview the device picker</summary>
 
-<p align="center"><img src="docs/screenshots/report-en.png" width="540" alt="Selecting a headset, receiver and keyboard for a report"></p>
+<p align="center"><img src="docs/screenshots/report-en.png" width="540" alt="Receiver selection, report preview and GitHub issue search"></p>
 
 </details>
 

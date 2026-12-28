@@ -1,0 +1,33 @@
+<Window x:Class="BatteryBar.ConfirmationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:BatteryBar" x:ClassModifier="internal"
+        Title="{x:Static local:L.ConfirmWorks}" Width="492" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <TextBlock Text="{x:Static local:L.ConfirmWorks}" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock x:Name="DeviceTitle" FontSize="15" Margin="0,6" TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Static local:L.ConfirmHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Label Content="{x:Static local:L.ReportModel}" Target="{Binding ElementName=Model}" Padding="0,14,0,4"/>
+            <TextBox x:Name="Model" MaxLength="80" TextChanged="Changed"/>
+            <Label Content="{x:Static local:L.ConfirmDetails}" Target="{Binding ElementName=Connection}" Padding="0,12,0,4"/>
+            <ComboBox x:Name="Connection" IsEditable="False" MaxDropDownHeight="160"
+                      SelectionChanged="Changed">
+                <ComboBoxItem Content="USB"/>
+                <ComboBoxItem Content="Bluetooth"/>
+                <ComboBoxItem Content="2.4 GHz"/>
+            </ComboBox>
+            <TextBlock Text="{x:Static local:L.ConfirmPreview}" FontWeight="SemiBold" Margin="0,16,0,6"/>
+            <Border CornerRadius="6" Padding="12" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <TextBlock x:Name="Preview" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock x:Name="Feedback" TextWrapping="Wrap" Margin="0,8"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="{x:Static local:L.CancelOptions}" IsCancel="True" Margin="0,0,8,0"/>
+                <Button x:Name="OpenDraft" Content="{x:Static local:L.ConfirmOpen}" IsEnabled="False"
+                        Click="Open_Click" Style="{DynamicResource AccentButtonStyle}"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

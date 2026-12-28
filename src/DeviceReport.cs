@@ -14,12 +14,6 @@ using Windows.Devices.Enumeration;
 
 namespace BatteryBar;
 
-/// <summary>Устройство в списке «какое не определилось»: HID (по VID/PID) или Bluetooth.</summary>
-internal sealed record ReportCandidate(string Title, int? VendorId, int? ProductId, string? BluetoothName, bool Connected)
-{
-    public override string ToString() => Title;
-}
-
 /// <summary>
 /// Отчёт о неподдерживаемом устройстве для заявки на GitHub. Без серийных номеров и внутренних
 /// идентификаторов Windows; имена владельцев из названий Bluetooth-устройств («Vladimir’s AirPods») убираются.

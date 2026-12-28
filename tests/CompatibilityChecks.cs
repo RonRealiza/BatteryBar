@@ -8,6 +8,17 @@ internal static class CompatibilityChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var mouse = new DeviceBattery("xenta:fa60:0e", "Mouse", DeviceKind.Mouse, 48, ChargeState.Discharging);
+        check(DeviceSupport.CanConfirm(mouse) && DeviceSupport.Status(mouse) == L.VerifiedSupport, "verified G3 Pro");
+        check(DeviceSupport.Status(mouse with { Id = "xenta:fa60:10" }) == L.TrialSupport, "shared receiver X6");
+        check(!DeviceSupport.CanConfirm(mouse with { Offline = true }) &&
+              !DeviceSupport.CanConfirm(mouse with { Sleeping = true }) &&
+              !DeviceSupport.CanConfirm(mouse with { Stale = true }) &&
+              !DeviceSupport.CanConfirm(mouse with { Percent = null }), "only confirm current readings");
+        var receiver = new ReportCandidate("Hide Wireless  (291D:385D)", 0x291D, 0x385D, null, true);
+        check(DeviceSupport.CandidateStatus(receiver, []) == L.UnsupportedProfile &&
+              DeviceSupport.CandidateStatus(receiver with { Title = "MCHOSE S9 PRO  (291D:385D)" }, []) == L.TrialSupport &&
+              DeviceSupport.CandidateStatus(receiver with { Title = "Other" }, []) == L.UnknownSupport, "shared headset IDs");
         var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
         ChargePoint Point(int minute, int percent, ChargeState state = ChargeState.Discharging) =>
             new(day.AddMinutes(minute), percent, state);
@@ -69,6 +80,14 @@ internal static class CompatibilityChecks
         check(!ConnectionPairs.SameDevice(radio with { Name = "Other" }, cable), "1278 product required");
         check(ConnectionPairs.LegacyAtkCopy(radio with { Name = "L" }) &&
             !ConnectionPairs.LegacyAtkCopy(radio with { Name = "Other" }), "old 1278 cache");
+        var transition = new ConnectionPairs.AtkTransition();
+        transition.Merge([radio with { Percent = 65 }], 0);
+        var plugged = new List<DeviceBattery> { cable with { Percent = 90 } };
+        transition.Merge(plugged, 71000);
+        check(plugged.Single() is { Percent: 65, Stale: true, State: ChargeState.Charging }, "#27 recent receiver");
+        plugged = [cable];
+        transition.Merge(plugged, 121000);
+        check(plugged.Single() == cable, "#27 expire old receiver");
         var standalone = new List<DeviceBattery> { radio };
         ConnectionPairs.MergeAtkF1(standalone);
         check(standalone.Single() == radio, "1278 alone");
@@ -105,6 +124,10 @@ internal static class CompatibilityChecks
             check(receiver.Accept(data) == null, "wait for repeated Xenta frame");
             return receiver.Accept(data);
         }
+        var x6 = new AttackSharkProvider.Confirmation("2.4G Wireless Device", "Beken");
+        byte[] frame98 = [3,0x10,0x40,1,10];
+        check(x6.Accept(frame98) == null && x6.Accept(frame98)?.Percent == 100, "#98 Beken");
+        check(x6.Accept([3,0x55,0x40,1,50]) == null && x6.Accept([3,0x55,0x40,1,50]) == null, "#98 other markers");
         var nova = Confirm("IO Nova SE V2", 0x47, 86);
         check(Confirm("2.4G Wireless Device", 14, 56) is { Percent: 56, Id: "xenta:fa60:0e", Name: "Attack Shark G3 Pro" } &&
             Confirm("Other", 14, 56) == null, "#68 0E");

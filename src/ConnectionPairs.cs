@@ -22,6 +22,35 @@ internal static class ConnectionPairs
         (IsAtkF1(d) && d.Id != "compx:373B:12A7") ||
         d is { Kind: DeviceKind.Mouse, Id: "compx:373B:1278", Name: "L" };
 
+    internal sealed class AtkTransition
+    {
+        private int? _level;
+        private long _observed;
+        private DateTime _receivedUtc;
+
+        internal void Merge(List<DeviceBattery> devices, long now)
+        {
+            var radio = devices.Find(IsAtkReceiver);
+            var cable = devices.Find(IsAtkF1);
+            if (radio != null || cable is not { Id: "compx:373B:12A7", State: ChargeState.Charging })
+            {
+                _level = radio is { State: ChargeState.Discharging, Stale: false, Offline: false, Sleeping: false,
+                    Percent: > 0 and <= 100 } ? radio.Percent : null;
+                _observed = now;
+                _receivedUtc = radio?.UpdatedUtc is DateTime time && time != default ? time : DateTime.UtcNow;
+            }
+            MergeAtkF1(devices);
+            // #27. The receiver can stop answering as soon as USB takes over.
+            if (radio == null && _level is int last && now - _observed is >= 0 and <= 120000 &&
+                devices.Find(IsAtkF1) is { State: ChargeState.Charging, Percent: int usb } current &&
+                usb - last >= 10)
+            {
+                devices[devices.IndexOf(current)] = current with { Percent = last, Stale = true, UpdatedUtc = _receivedUtc };
+            }
+            else if (radio == null) _level = null;
+        }
+    }
+
     internal static void MergeAtkF1(List<DeviceBattery> devices)
     {
         DeviceBattery? best = null;

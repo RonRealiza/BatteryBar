@@ -86,6 +86,8 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 (pid == 0xFA61 && code != 0x10)) return null;
             if (_model != null) return _model;
             if (code == 0x24 && (_generic || label is "" or "V6" or "ATTACK SHARK V6")) return "Attack Shark V6";
+            if (pid == 0xFA60 && code == 0x10 && label == "2.4G WIRELESS DEVICE" &&
+                maker.Trim().Equals("Beken", StringComparison.OrdinalIgnoreCase)) return "Attack Shark X6 / R1";
             if (_generic && code == 0x55) return "Attack Shark X11";
             if (_generic && code == 0x0E) return "Attack Shark G3 Pro";
             string? model = code switch

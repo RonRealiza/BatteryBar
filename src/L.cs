@@ -133,6 +133,24 @@ public static class L
     public static string AppSubtitle => T("Заряд беспроводных устройств на панели задач Windows",
         "Battery levels of your wireless devices on the Windows taskbar",
         "Nivel de batería de los dispositivos inalámbricos en la barra de tareas de Windows");
+    public static string VerifiedSupport => T("Поддержка подтверждена", "Verified support", "Compatibilidad confirmada");
+    public static string TrialSupport => T("Экспериментальная поддержка", "Experimental support", "Compatibilidad experimental");
+    public static string BatteryRead => T("Заряд считывается", "Battery level detected", "Nivel de batería detectado");
+    public static string NoReading => T("Нет свежих данных", "No recent reading", "Sin lectura reciente");
+    public static string ConfirmWorks => T("Подтвердить работу", "Confirm compatibility", "Confirmar compatibilidad");
+    public static string ConfirmHint => T(
+        "Укажите точную модель и способ подключения. Проверьте текст ниже. На GitHub откроется черновик публичной заявки. Опубликовать его можно в браузере.",
+        "Enter the exact model and connection type. Review the text below. GitHub will open a draft public issue for you to submit in your browser.",
+        "Indica el modelo exacto y la conexión. Revisa el texto. GitHub abrirá un borrador de una incidencia pública que podrás publicar en el navegador.");
+    public static string ConfirmDetails => T("Способ подключения", "Connection type", "Tipo de conexión");
+    public static string ConfirmPreview => T("Текст подтверждения", "Confirmation preview", "Vista previa");
+    public static string ConfirmOpen => T("Открыть на GitHub", "Open on GitHub", "Abrir en GitHub");
+    public static string ConfirmStatement => T("Подтверждаю, что BatteryBar правильно показывает заряд.", "I confirm that BatteryBar displays the correct battery level.", "Confirmo que BatteryBar muestra el nivel de batería correcto.");
+    public static string RequestSupport => T("Сообщить", "Report", "Informar");
+    public static string WindowsDevices => T("Устройства Windows", "Windows devices", "Dispositivos de Windows");
+    public static string WindowsHint => T("Windows видит эти устройства и приёмники. Совместимость по одному USB-идентификатору или имени Bluetooth определить нельзя.", "Windows detects these devices and receivers. A USB ID or Bluetooth name alone cannot establish compatibility.", "Windows detecta estos dispositivos y receptores. El identificador USB o el nombre Bluetooth por sí solo no confirma la compatibilidad.");
+    public static string UnsupportedProfile => T("Профиль пока не поддерживается", "Profile not yet supported", "Perfil aún no compatible");
+    public static string UnknownSupport => T("Поддержка не определена", "Support unknown", "Compatibilidad desconocida");
     public static string DevicesHeader => T("Устройства", "Devices", "Dispositivos");
     public static string GenericMouse => T("Мышь", "Mouse", "Ratón");
     public static string IconTip => T("Выбрать значок", "Choose an icon", "Elegir icono");
@@ -301,6 +319,12 @@ public static class L
     public static string JieliHint => T("Для G435 с USB-устройством Jieli чтение заряда через USB не подтверждено. Уточните, как подключена гарнитура. Если по Bluetooth, виден ли заряд в настройках Windows?",
         "USB battery readings are unconfirmed for this G435 with a Jieli device. Please describe the connection. If using Bluetooth, does Windows Settings show the battery level?",
         "No se ha confirmado la lectura USB de G435 con Jieli. Indica el tipo de conexión. Si usas Bluetooth, ¿Windows muestra la batería?");
+    public static string RefreshDevices => T("Обновить список", "Refresh list", "Actualizar lista");
+    public static string SimilarReports => T("Найти похожие отчёты на GitHub", "Find similar issues on GitHub", "Buscar informes similares en GitHub");
+    public static string ReceiverHint => T(
+        "Выберите одно устройство. Для 2,4 ГГц отключите USB-приёмник и посмотрите, какая строка исчезнет после повторного поиска. Подключите его и обновите список.",
+        "Select one device. For 2.4 GHz, unplug the USB receiver and rescan to see which entry disappears. Plug it back in and refresh the list.",
+        "Selecciona un dispositivo. Para 2,4 GHz, desconecta el receptor USB y actualiza la lista para ver qué entrada desaparece. Vuelve a conectarlo y actualiza la lista.");
     public static string ReportPick => T("Отметьте одно или несколько устройств из списка подключённых", "Check one or more of the connected devices", "Selecciona uno o varios dispositivos conectados");
     public static string ReportModel => T("Модель", "Model", "Modelo");
     public static string ReportModelHint => T("Например, «Razer Viper V2 Pro» или «Attack Shark X3»", "For example, “Razer Viper V2 Pro” or “Attack Shark X3”", "Por ejemplo, Razer Viper V2 Pro o Attack Shark X3");

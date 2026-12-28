@@ -20,6 +20,7 @@
         </Style>
     </Window.Resources>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="32,24,32,28">
         <TextBlock Text="{x:Static local:L.NotDetectedTitle}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
         <TextBlock Style="{StaticResource Secondary}" Margin="0,6,0,0" FontSize="13"
@@ -33,6 +34,8 @@
                 <StackPanel x:Name="DeviceChecks" Margin="12,6" />
             </ScrollViewer>
         </Border>
+        <TextBlock Text="{x:Static local:L.ReceiverHint}" TextWrapping="Wrap" Style="{StaticResource Secondary}" Margin="2,6" />
+        <Button x:Name="RescanButton" Content="{x:Static local:L.RefreshDevices}" Click="Rescan_Click" HorizontalAlignment="Left" Margin="0,6,0,0" />
         <TextBlock x:Name="ComboHint" Style="{StaticResource Secondary}" Margin="2,4,0,0" Text="{x:Static local:L.ReportSearching}" />
 
         <!-- Остальное появляется после выбора устройства. -->
@@ -52,7 +55,8 @@
             <TextBox x:Name="PreviewBox" Height="200" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="11.5"
                      TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
 
-            <Grid Margin="0,18,0,0">
+            <Button Content="{x:Static local:L.SimilarReports}" Click="Similar_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
+            <Grid Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -65,4 +69,5 @@
             </Grid>
         </StackPanel>
     </StackPanel>
+    </ScrollViewer>
 </Window>

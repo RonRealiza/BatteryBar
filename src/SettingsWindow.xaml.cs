@@ -258,6 +258,7 @@ internal partial class SettingsWindow : Window
         bool light = AppsUseLightTheme();
         _rows = new ObservableCollection<DeviceRow>(_host.Devices.Select(d => new DeviceRow(d, light, this)));
         DevicesList.ItemsSource = _rows;
+        if (WindowsList.IsVisible && _candidates.Count > 0) RefreshSupport();
         UpdateHistory();
         NoDevicesCard.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -653,9 +654,61 @@ internal partial class SettingsWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _host.RefreshNow();
 
-    private void ReportDevice_Click(object sender, RoutedEventArgs e)
+    private void ConfirmDevice_Click(object sender, RoutedEventArgs e)
     {
-        var window = new ReportWindow(() => _host.Devices) { Owner = this };
+        if (sender is not Button { DataContext: DeviceRow row }) return;
+        DeviceBattery? Current() => _host.Devices.FirstOrDefault(d => d.Id == row.Id);
+        if (Current() is not { } device || !DeviceSupport.CanConfirm(device)) return;
+        new ConfirmationWindow(Current) { Owner = this }.ShowDialog();
+    }
+
+    private void WindowsDevices_Expanded(object sender, RoutedEventArgs e)
+    {
+        if (ScanDevices.IsEnabled) ScanDevices_Click(sender, e);
+    }
+
+    private async void ScanDevices_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ScanDevices.IsEnabled) return;
+        ScanDevices.IsEnabled = false;
+        ScanMessage.Text = L.ReportSearching;
+        try
+        {
+            var candidates = await System.Threading.Tasks.Task.Run(DeviceReport.Candidates);
+            _host.RefreshNow();
+            _candidates = candidates;
+            RefreshSupport();
+            ScanMessage.Text = candidates.Count == 0 ? L.NoDevices : "";
+        }
+        catch (Exception ex) { ScanMessage.Text = L.UpdateFailed(ex.Message); }
+        finally { ScanDevices.IsEnabled = true; }
+    }
+
+    private IReadOnlyList<ReportCandidate> _candidates = [];
+
+    private void RefreshSupport()
+    {
+        var devices = _host.Devices;
+        var rows = _candidates.Select(c => new
+        {
+            Candidate = c,
+            c.Title,
+            Status = DeviceSupport.CandidateStatus(c, devices)
+        }).ToList();
+        if (WindowsList.ItemsSource == null || !WindowsList.Items.Cast<object>().SequenceEqual(rows))
+            WindowsList.ItemsSource = rows;
+    }
+
+    private void Candidate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ReportCandidate candidate }) ShowReport(candidate);
+    }
+
+    private void ReportDevice_Click(object sender, RoutedEventArgs e) => ShowReport(null);
+
+    private void ShowReport(ReportCandidate? initial)
+    {
+        var window = new ReportWindow(() => _host.Devices, initial) { Owner = this };
         // Ввод текста в WPF-окне внутри цикла сообщений WinForms.
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
         window.Show();
@@ -690,6 +743,8 @@ internal partial class SettingsWindow : Window
         public DeviceRow(DeviceBattery d, bool light, SettingsWindow owner)
         {
             Id = d.Id;
+            Support = DeviceSupport.Status(d);
+            ConfirmVisibility = DeviceSupport.CanConfirm(d) ? Visibility.Visible : Visibility.Collapsed;
             RawName = d.Name;
             Icon = DeviceIcons.Geometry(d);
             Name = d.Badge is { Length: > 0 } b ? $"{d.Name} ({b})" : d.Name;
@@ -714,6 +769,8 @@ internal partial class SettingsWindow : Window
         public Geometry Bolt { get; } = DeviceIcons.BoltGeometry();
         public string Name { get; }
         public string Status { get; }
+        public string Support { get; }
+        public Visibility ConfirmVisibility { get; }
         public string PercentText { get; }
         public Brush PercentBrush { get; }
         public Brush ChargeBrush { get; }

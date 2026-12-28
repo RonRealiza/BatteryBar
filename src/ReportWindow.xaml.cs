@@ -19,17 +19,24 @@ internal partial class ReportWindow : Window
 
     private readonly Func<IReadOnlyList<DeviceBattery>> _shown;
 
-    public ReportWindow(Func<IReadOnlyList<DeviceBattery>> shown)
+    public ReportWindow(Func<IReadOnlyList<DeviceBattery>> shown, ReportCandidate? initial = null)
     {
         _shown = shown;
         InitializeComponent();
-        Loaded += async (_, _) => await LoadAsync();
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Loaded += async (_, _) => await LoadAsync(initial);
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(ReportCandidate? initial = null)
     {
         // Перечисление устройств и Bluetooth занимает до секунды — не держим окно.
-        foreach (var candidate in await Task.Run(DeviceReport.Candidates))
+        RescanButton.IsEnabled = false;
+        List<ReportCandidate> candidates;
+        try { candidates = await Task.Run(DeviceReport.Candidates); }
+        catch (Exception ex) { ComboHint.Text = L.UpdateFailed(ex.Message); return; }
+        finally { RescanButton.IsEnabled = true; }
+        DeviceChecks.Children.Clear();
+        foreach (var candidate in candidates)
         {
             var check = new CheckBox { Content = candidate.Title, Tag = candidate, Margin = new Thickness(0, 2, 0, 2) };
             check.Checked += DeviceCheck_Changed;
@@ -37,6 +44,35 @@ internal partial class ReportWindow : Window
             DeviceChecks.Children.Add(check);
         }
         ComboHint.Text = L.ReportPick;
+        if (initial != null)
+        {
+            var match = DeviceChecks.Children.OfType<CheckBox>().FirstOrDefault(c => Equals(c.Tag, initial));
+            if (match != null) match.IsChecked = true;
+        }
+    }
+
+    private async void Rescan_Click(object sender, RoutedEventArgs e)
+    {
+        ++_revision;
+        _snapshot = null;
+        DetailsPanel.Visibility = Visibility.Collapsed;
+        ComboHint.Visibility = Visibility.Visible;
+        ComboHint.Text = L.ReportSearching;
+        DeviceChecks.IsEnabled = false;
+        try { await LoadAsync(); }
+        finally { DeviceChecks.IsEnabled = true; }
+    }
+
+    private void Similar_Click(object sender, RoutedEventArgs e)
+    {
+        var device = Selected().FirstOrDefault();
+        if (device == null) return;
+        string term = ModelBox.Text.Split(',', 2)[0].Trim();
+        if (term.Length == 0) term = device.Title.Split("  (")[0];
+        string query = "is:issue " + term[..Math.Min(term.Length, 100)];
+        string url = DeviceReport.RepoUrl + "/issues?q=" + Uri.EscapeDataString(query);
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { StatusText.Text = L.UpdateFailed(ex.Message); }
     }
 
     private List<ReportCandidate> Selected() =>
@@ -60,6 +96,11 @@ internal partial class ReportWindow : Window
         {
             ComboHint.Visibility = Visibility.Collapsed;
             DetailsPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ComboHint.Visibility = Visibility.Visible;
+            DetailsPanel.Visibility = Visibility.Collapsed;
         }
         string auto = string.Join(", ", selected.Where(c => c.BluetoothName == null).Select(c => c.Title.Split("  (")[0]).Distinct());
         if (ModelBox.Text == _autoModel) ModelBox.Text = auto;
