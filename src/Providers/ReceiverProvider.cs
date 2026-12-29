@@ -25,7 +25,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
             try
             {
                 bool openFailed = false;
-                int replySize = 0;
+                string? replyDiagnostic = null;
                 DeviceBattery? WithStream(Func<HidStream, DeviceBattery?> query)
                 {
                     if (!dev.TryOpen(out var stream))
@@ -45,7 +45,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
                         => () => ReceiverLink.K7(dev),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE S9 PRO", 0xFF900001) && BlkInterface(dev)
-                        => () => WithStream(s => ReadV9(s, false, true, size => replySize = size)),
+                        => () => WithStream(s => ReadV9(s, false, true, info => replyDiagnostic = info)),
                     (0x10D6, 0xB011) when (Matches(dev, "HS5", 0xFF900001) ||
                         Matches(dev, "DP-HS-1015", 0xFF900001)) && BlkInterface(dev)
                         => () => WithStream(s => Exchange(s, BlkRequest(), ParseHs5, 1200)),
@@ -76,7 +76,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
                 }
                 if (observe) Diagnostics[key] = openFailed ? "open failed" :
                     reading != null ? $"valid reply {reading.Percent}%" :
-                    replySize > 0 ? $"unrecognized battery reply ({replySize} bytes)" : "opened, no valid battery reply";
+                    replyDiagnostic ?? "opened, no valid battery reply";
                 if (reading is { } battery)
                 {
                     _silent.Remove(dev.DevicePath);
@@ -167,12 +167,31 @@ internal sealed class ReceiverProvider : IBatteryProvider
         return request;
     }
 
-    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false, Action<int>? onReply = null) =>
-        Exchange(stream, BlkRequest(), r =>
+    private static DeviceBattery? ReadV9(HidStream stream, bool turbo, bool s9 = false, Action<string>? onReply = null)
+    {
+        byte[] request = BlkRequest();
+        if (!s9) return Exchange(stream, request, r => ParseV9(r, turbo));
+
+        string status = "opened, no input before timeout";
+        var reading = Exchange(stream, request, r =>
         {
-            onReply?.Invoke(r.Length);
-            return s9 ? ParseS9(r) : ParseV9(r, turbo);
-        }, s9 ? 1200 : 700);
+            var sample = ParseS9(r);
+            if (sample == null) status = DescribeS9(r, request);
+            return sample;
+        }, 1200);
+        if (reading == null) onReply?.Invoke(status);
+        return reading;
+    }
+
+    // Only classify known fields. Do not copy arbitrary headset traffic into public reports.
+    internal static string DescribeS9(ReadOnlySpan<byte> reply, ReadOnlySpan<byte> request)
+    {
+        if (reply.SequenceEqual(request)) return "request echoed";
+        if (reply.Length != 64) return $"unexpected length ({reply.Length} bytes)";
+        if (reply[0] != 0x55 || reply[1] != 0x65) return "unrelated report (64 bytes)";
+        if (reply[2] > 100) return "battery level out of range";
+        return $"unrecognized battery state ({reply[3]:X2})";
+    }
 
     internal static DeviceBattery? ParseS9(ReadOnlySpan<byte> r) =>
         r.Length == 64 && ParseV9(r) is { State: not ChargeState.Unknown } sample

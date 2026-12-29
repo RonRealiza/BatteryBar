@@ -1,0 +1,78 @@
+<Window x:Class="BatteryBar.CatalogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:BatteryBar" x:ClassModifier="internal"
+        Title="{x:Static local:L.CatalogTitle}" Icon="pack://application:,,,/assets/BatteryBar.ico"
+        Width="730" Height="680" MinWidth="490" MinHeight="390" WindowStartupLocation="CenterOwner">
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="{x:Static local:L.CatalogTitle}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="1" Text="{x:Static local:L.CatalogHint}" TextWrapping="Wrap" Margin="0,6,0,14"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <TextBox Grid.Row="2" x:Name="Query" MaxLength="120" TextChanged="FiltersChanged"
+                 AutomationProperties.Name="{x:Static local:L.CatalogSearch}" ToolTip="{x:Static local:L.CatalogSearch}"/>
+        <Grid Grid.Row="3" Margin="0,8,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="Kinds" Margin="0,0,8,0" SelectionChanged="FiltersChanged"
+                      AutomationProperties.Name="{x:Static local:L.CatalogKinds}"/>
+            <ComboBox x:Name="Links" Grid.Column="1" Margin="0,0,8,0" SelectionChanged="FiltersChanged"
+                      AutomationProperties.Name="{x:Static local:L.ConfirmDetails}"/>
+            <Button x:Name="ResetFilters" Grid.Column="2" Click="Reset_Click" Content="{x:Static local:L.CatalogReset}"/>
+        </Grid>
+        <Grid Grid.Row="4">
+            <ListBox x:Name="Matches" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling"
+                     Background="Transparent" BorderThickness="0" Padding="0"
+                     HorizontalContentAlignment="Stretch" AutomationProperties.Name="{x:Static local:L.CatalogTitle}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border CornerRadius="7" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                Padding="14,10" Margin="0,2" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button x:Name="Report" AutomationProperties.Name="{x:Static local:L.CatalogIssue}" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="8,2"
+                                            Content="{Binding ReportTitle}" Click="Report_Click"
+                                            ToolTip="{x:Static local:L.CatalogIssue}"/>
+                                    <TextBlock Text="{Binding Model}" VerticalAlignment="Center" FontWeight="SemiBold"
+                                               FontSize="15" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding Category}" Margin="0,0,12,0"/>
+                                    <TextBlock Text="{Binding Connection}" Margin="0,0,12,0"/>
+                                    <TextBlock Text="{Binding UsbId}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                </WrapPanel>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <TextBlock x:Name="State" Text="{Binding Status}" Margin="0,0,12,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Verified}" Value="True">
+                                <Setter TargetName="State" Property="FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="State" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Issue}" Value="{x:Null}">
+                                <Setter TargetName="Report" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="Empty" Text="{x:Static local:L.CatalogEmpty}" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"/>
+        </Grid>
+    </Grid>
+</Window>

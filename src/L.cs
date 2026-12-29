@@ -138,6 +138,10 @@ public static class L
     public static string BatteryRead => T("Заряд считывается", "Battery level detected", "Nivel de batería detectado");
     public static string NoReading => T("Нет свежих данных", "No recent reading", "Sin lectura reciente");
     public static string ConfirmWorks => T("Подтвердить работу", "Confirm compatibility", "Confirmar compatibilidad");
+    public static string ExactModel => T(
+        "Укажите модель с корпуса или коробки. 2.4G Wireless Receiver — общее имя приёмника.",
+        "Enter the model printed on the device or box. A generic receiver name can refer to several models.",
+        "Indica el modelo que figura en el dispositivo o en la caja. Varios modelos pueden compartir el nombre del receptor.");
     public static string ConfirmHint => T(
         "Укажите точную модель и способ подключения. Проверьте текст ниже. На GitHub откроется черновик публичной заявки. Опубликовать его можно в браузере.",
         "Enter the exact model and connection type. Review the text below. GitHub will open a draft public issue for you to submit in your browser.",
@@ -151,6 +155,22 @@ public static class L
     public static string WindowsHint => T("Windows видит эти устройства и приёмники. Совместимость по одному USB-идентификатору или имени Bluetooth определить нельзя.", "Windows detects these devices and receivers. A USB ID or Bluetooth name alone cannot establish compatibility.", "Windows detecta estos dispositivos y receptores. El identificador USB o el nombre Bluetooth por sí solo no confirma la compatibilidad.");
     public static string UnsupportedProfile => T("Профиль пока не поддерживается", "Profile not yet supported", "Perfil aún no compatible");
     public static string UnknownSupport => T("Поддержка не определена", "Support unknown", "Compatibilidad desconocida");
+    public static string CatalogTitle => T("Каталог совместимости", "Compatibility catalog", "Catálogo de compatibilidad");
+    public static string CatalogSearch => T("Модель или VID:PID", "Model or VID:PID", "Modelo o VID:PID");
+    public static string CatalogHint => T(
+        "Введите модель или VID:PID из раздела «Устройства Windows». У нескольких моделей может быть один код. Сверьте название и способ подключения.",
+        "Enter a model or VID:PID from Windows devices. Several models can share an ID. Check the name and connection type.",
+        "Escribe el modelo o VID:PID de Dispositivos de Windows. Varios modelos pueden compartir el código. Comprueba el nombre y la conexión.");
+    public static string CatalogKinds => T("Все типы устройств", "All device types", "Todos los dispositivos");
+    public static string CatalogLinks => T("Все подключения", "All connections", "Todas las conexiones");
+    public static string CatalogCable => T("Кабель USB", "USB cable", "Cable USB");
+    public static string CatalogReceiver => T("Приёмник", "Receiver", "Receptor");
+    public static string CatalogEstimate => T("Оценка по напряжению", "Voltage estimate", "Estimación por voltaje");
+    public static string CatalogGeneric => T("Без имени производителя · 0x55", "Blank manufacturer · 0x55", "Fabricante en blanco · 0x55");
+    public static string CatalogManual => T("Ручная проверка прерывает звук и микрофон", "Manual check interrupts audio and microphone", "La comprobación manual interrumpe el audio y el micrófono");
+    public static string CatalogReset => T("Сбросить", "Reset", "Restablecer");
+    public static string CatalogIssue => T("Открыть отчёт на GitHub", "Open issue on GitHub", "Ver incidencia en GitHub");
+    public static string CatalogEmpty => T("Совпадений нет. Сбросьте фильтры или введите часть названия.", "No matches. Reset the filters or enter part of the name.", "Sin resultados. Restablece los filtros o escribe parte del nombre.");
     public static string DevicesHeader => T("Устройства", "Devices", "Dispositivos");
     public static string GenericMouse => T("Мышь", "Mouse", "Ratón");
     public static string IconTip => T("Выбрать значок", "Choose an icon", "Elegir icono");

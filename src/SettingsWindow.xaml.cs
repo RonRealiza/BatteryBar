@@ -654,6 +654,9 @@ internal partial class SettingsWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _host.RefreshNow();
 
+    private void Catalog_Click(object sender, RoutedEventArgs e) =>
+        new CatalogWindow((sender as Button)?.Tag as string ?? "") { Owner = this }.ShowDialog();
+
     private void ConfirmDevice_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: DeviceRow row }) return;
@@ -689,11 +692,17 @@ internal partial class SettingsWindow : Window
     private void RefreshSupport()
     {
         var devices = _host.Devices;
-        var rows = _candidates.Select(c => new
+        var rows = _candidates.Select(c =>
         {
-            Candidate = c,
-            c.Title,
-            Status = DeviceSupport.CandidateStatus(c, devices)
+            var id = CompatibilityCatalog.LookupId(c);
+            return new
+            {
+                Candidate = c,
+                c.Title,
+                CatalogId = id,
+                CatalogVisibility = id == null ? Visibility.Collapsed : Visibility.Visible,
+                Status = DeviceSupport.CandidateStatus(c, devices)
+            };
         }).ToList();
         if (WindowsList.ItemsSource == null || !WindowsList.Items.Cast<object>().SequenceEqual(rows))
             WindowsList.ItemsSource = rows;

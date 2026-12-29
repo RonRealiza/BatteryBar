@@ -33,11 +33,14 @@ internal partial class ConfirmationWindow : Window
         var model = Model.Text.Trim();
         var link = (Connection.SelectedItem as ComboBoxItem)?.Content as string;
         Preview.Text = $"{L.ConfirmStatement}\n\n{L.ReportModel} — {model}\n{L.ConfirmDetails} — {link}\nBatteryBar {_version}";
-        OpenDraft.IsEnabled = model.Length > 0 && link != null;
+        bool valid = DeviceSupport.HasModel(model);
+        Feedback.Text = model.Length > 0 && !valid ? L.ExactModel : "";
+        OpenDraft.IsEnabled = valid && link != null;
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
+        if (!OpenDraft.IsEnabled) return;
         if (_current() is not { } device || !DeviceSupport.CanConfirm(device))
         {
             Feedback.Text = L.NoReading;

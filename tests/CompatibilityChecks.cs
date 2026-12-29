@@ -8,6 +8,28 @@ internal static class CompatibilityChecks
 {
     internal static void Run(Action<bool, string> check)
     {
+        var catalog = CompatibilityCatalog.Entries;
+        check(catalog.Count > 50 && catalog.Distinct().Count() == catalog.Count, "catalog has unique profiles");
+        check(catalog.All(row => row.UsbId == "" || System.Text.RegularExpressions.Regex.IsMatch(row.UsbId, "^[0-9A-F]{4}:[0-9A-F]{4}$")), "catalog VID:PID");
+        check(CompatibilityCatalog.Search("  maya-X ", DeviceKind.Mouse, CatalogLink.Cable).Single().Verified, "Maya cable");
+        var receivers = CompatibilityCatalog.Search("Maya X", link: CatalogLink.Receiver).ToArray();
+        check(receivers.Length == 2 && receivers.Single(x => x.Note == "8K").Verified &&
+              !receivers.Single(x => x.Note == "1K").Verified, "Maya receiver revisions");
+        check(CompatibilityCatalog.Search("VID_1D57&PID_FA60").SequenceEqual(CompatibilityCatalog.Search("1d57:fa60")) &&
+              CompatibilityCatalog.Search("1d57:fa60").Any(x => x.Issue == 104 && x.Verified), "shared HID identifier");
+        check(CompatibilityCatalog.Search("291D:385D", DeviceKind.Headset).Count() == 2 &&
+              CompatibilityCatalog.Search("291D:385D").Single(x => x.Issue == 68).Model.Contains("S9"), "shared receiver filters");
+        check(!CompatibilityCatalog.Search("Maya X", DeviceKind.Keyboard).Any() &&
+              !CompatibilityCatalog.Search("Maya X", link: CatalogLink.Bluetooth).Any(), "empty catalog intersections");
+        check(CompatibilityCatalog.Search("Attack Shark R5 Ultra").Count() == 2 &&
+              CompatibilityCatalog.Search("  ").Count() == catalog.Count, "use provider profile table");
+        var x11Profiles = CompatibilityCatalog.Search("Attack Shark X11").Where(x => x.Model == "Attack Shark X11").ToArray();
+        check(x11Profiles.Single(x => x.Issue == 63).Verified && !x11Profiles.Single(x => x.Issue == 102).Verified,
+              "separate experimental X11 revision");
+        check(catalog.All(row => row.Issue is null or > 0) &&
+              catalog.All(row => row.Issue == null || row.ReportTitle == "#" + row.Issue), "catalog issue numbers");
+        check(CompatibilityCatalog.Search("PID_385d").Select(x => x.Kind).Distinct().Single() == DeviceKind.Headset,
+              "PID-only catalog search");
         var mouse = new DeviceBattery("xenta:fa60:0e", "Mouse", DeviceKind.Mouse, 48, ChargeState.Discharging);
         check(DeviceSupport.CanConfirm(mouse) && DeviceSupport.Status(mouse) == L.VerifiedSupport, "verified G3 Pro");
         check(DeviceSupport.Status(mouse with { Id = "xenta:fa60:10" }) == L.TrialSupport, "shared receiver X6");
@@ -16,9 +38,28 @@ internal static class CompatibilityChecks
               !DeviceSupport.CanConfirm(mouse with { Stale = true }) &&
               !DeviceSupport.CanConfirm(mouse with { Percent = null }), "only confirm current readings");
         var receiver = new ReportCandidate("Hide Wireless  (291D:385D)", 0x291D, 0x385D, null, true);
+        check(CompatibilityCatalog.LookupId(receiver) == "291D:385D" &&
+              CompatibilityCatalog.LookupId(receiver with { VendorId = null, ProductId = null }) == null &&
+              CompatibilityCatalog.LookupId(receiver with { ProductId = 0xFFFF }) == null, "Windows catalog shortcut");
         check(DeviceSupport.CandidateStatus(receiver, []) == L.UnsupportedProfile &&
               DeviceSupport.CandidateStatus(receiver with { Title = "MCHOSE S9 PRO  (291D:385D)" }, []) == L.TrialSupport &&
               DeviceSupport.CandidateStatus(receiver with { Title = "Other" }, []) == L.UnknownSupport, "shared headset IDs");
+        check(!DeviceSupport.HasModel("2.4G wirelessReceiver") && !DeviceSupport.HasModel(" USB Receiver ") &&
+              DeviceSupport.HasModel("Attack Shark X6") && DeviceSupport.HasModel("W601"), "#105 require model");
+        byte[] echo = new byte[64];
+        echo[0] = 0x55; echo[1] = 0x65; echo[2] = 1;
+        check(ReceiverProvider.DescribeS9(echo, echo) == "request echoed", "#68 echo");
+        check(ReceiverProvider.DescribeS9([0x55], echo).Contains("length") &&
+              ReceiverProvider.DescribeS9(new byte[64], echo).Contains("unrelated"), "#68 unrelated input");
+        var badLevel = echo.ToArray();
+        badLevel[2] = 255;
+        check(ReceiverProvider.DescribeS9(badLevel, echo).Contains("out of range") &&
+              ReceiverProvider.ParseS9(badLevel) == null, "#68 invalid level");
+        var lx = new AttackSharkProvider.Confirmation("2.4G Wireless Device", "LXDDZ");
+        byte[] sample102 = [3,0x55,0x40,1,71];
+        check(lx.Accept(sample102) == null && lx.Pending && lx.Accept(sample102) is { Percent: 71, Name: "Attack Shark X11" }, "#102 repeat");
+        byte[] unrelated102 = [3,0x0E,0x40,1,48];
+        check(lx.Accept(unrelated102) == null && !lx.Pending && lx.Accept(unrelated102) == null, "#102 unrelated marker");
         var day = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
         ChargePoint Point(int minute, int percent, ChargeState state = ChargeState.Discharging) =>
             new(day.AddMinutes(minute), percent, state);
@@ -126,7 +167,16 @@ internal static class CompatibilityChecks
         }
         var x6 = new AttackSharkProvider.Confirmation("2.4G Wireless Device", "Beken");
         byte[] frame98 = [3,0x10,0x40,1,10];
-        check(x6.Accept(frame98) == null && x6.Accept(frame98)?.Percent == 100, "#98 Beken");
+        check(x6.Accept(frame98) == null && x6.Accept(frame98) is { Percent: 100, VerifiedX6Receiver: true } verified98 &&
+              DeviceSupport.Status(verified98) == L.VerifiedSupport, "#98 Beken");
+        check(Confirm("R1", 0x10, 7) is { VerifiedX6Receiver: false } r1 &&
+              DeviceSupport.Status(r1) == L.TrialSupport, "#104 shared marker alone cannot verify R1");
+        var otherMaker = new AttackSharkProvider.Confirmation("2.4G Wireless Device", "Other");
+        check(otherMaker.Accept(sample102) == null && otherMaker.Accept(sample102) == null, "#102 unknown manufacturer");
+        var idle = echo.ToArray();
+        idle[2] = 45; idle[3] = 4;
+        check(ReceiverProvider.DescribeS9(idle, echo).Contains("state") &&
+              ReceiverProvider.ParseS9(idle) == null, "#68 full flag without full charge");
         check(x6.Accept([3,0x55,0x40,1,50]) == null && x6.Accept([3,0x55,0x40,1,50]) == null, "#98 other markers");
         var nova = Confirm("IO Nova SE V2", 0x47, 86);
         check(Confirm("2.4G Wireless Device", 14, 56) is { Percent: 56, Id: "xenta:fa60:0e", Name: "Attack Shark G3 Pro" } &&

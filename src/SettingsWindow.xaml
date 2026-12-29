@@ -51,7 +51,10 @@
                        Text="{x:Static local:L.AppSubtitle}" />
 
             <!-- Устройства -->
-            <TextBlock Text="{x:Static local:L.DevicesHeader}" Style="{StaticResource SectionHeader}" />
+            <DockPanel Margin="2,20,0,8">
+                <Button DockPanel.Dock="Right" Content="{x:Static local:L.CatalogTitle}" Click="Catalog_Click" Padding="12,4" />
+                <TextBlock Text="{x:Static local:L.DevicesHeader}" Style="{StaticResource SectionHeader}" Margin="0" VerticalAlignment="Center"/>
+            </DockPanel>
             <ItemsControl x:Name="DevicesList" Background="Transparent"
                           PreviewMouseLeftButtonDown="DevicesList_PreviewMouseLeftButtonDown"
                           PreviewMouseMove="DevicesList_PreviewMouseMove"
@@ -142,7 +145,12 @@
                                         <Button DockPanel.Dock="Right" Content="{x:Static local:L.RequestSupport}" Tag="{Binding Candidate}" Click="Candidate_Click" Margin="8,0,0,0"/>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-                                            <TextBlock Style="{StaticResource Secondary}" Text="{Binding Status}" />
+                                            <WrapPanel>
+                                                <TextBlock Style="{StaticResource Secondary}" Text="{Binding Status}" VerticalAlignment="Center"/>
+                                                <Button Content="{x:Static local:L.CatalogTitle}" Click="Catalog_Click"
+                                                        Tag="{Binding CatalogId}" Margin="8,2,0,2" Padding="8,2" FontSize="12"
+                                                        Visibility="{Binding CatalogVisibility}"/>
+                                            </WrapPanel>
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>

@@ -12,6 +12,14 @@ internal sealed record ReportCandidate(string Title, int? VendorId, int? Product
 
 internal static class DeviceSupport
 {
+    internal static bool HasModel(string model)
+    {
+        string compact = string.Concat(model.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        return compact is not ("" or "24gwirelessreceiver" or "24ghzwirelessreceiver" or
+            "24gwirelessdevice" or "usbreceiver" or "wirelessreceiver" or "usbwirelessreceiver" or
+            "24gmouse" or "wirelessmouse" or "wirelesskeyboard" or "24gwirelessmouse");
+    }
+
     internal static bool CanConfirm(DeviceBattery d) =>
         !d.Offline && !d.Stale && !d.Sleeping && d.Percent is >= 0 and <= 100;
 
@@ -23,6 +31,7 @@ internal static class DeviceSupport
         {
             "ds" or "xbox" or "zh870" => L.VerifiedSupport,
             "xenta" when d.Id is "xenta:fa60:x11" or "xenta:fa60:0e" => L.VerifiedSupport,
+            "xenta" when d.VerifiedX6Receiver => L.VerifiedSupport,
             "lamzu" or "lamzu-usb" when d.Id is "lamzu:373E:001E" or "lamzu-usb:373E:001C" => L.VerifiedSupport,
             "hyperx" when d.Id is "hyperx:05B7" or "hyperx:0C9D" => L.VerifiedSupport,
             "xenta" or "mchose" or "compx" or "compx-usb" or "hyperx" or "ds4" or "g435" or "lamzu" or "lamzu-usb" => L.TrialSupport,

@@ -53,7 +53,7 @@ internal static class DeviceReport
             if (device.BluetoothName == null) sb.AppendLine($"Device: {device.Title}");
             else sb.AppendLine($"Device: Bluetooth ({(device.Connected ? "connected" : "disconnected")})");
             if (device.VendorId == 0x1D57 && device.ProductId is 0xFA60 or 0xFA61 or 0x2015)
-                sb.AppendLine($"  Passive receiver: {Providers.AttackSharkProvider.LastBattery}");
+                sb.AppendLine($"  Passive receiver: {Providers.AttackSharkProvider.LastBattery(device.ProductId.Value)}");
             if (device.VendorId == 0x320F && device.ProductId is 0x5088 or 0x5055)
                 sb.AppendLine($"  Telink: {Providers.TelinkProvider.LastCheck}");
             if (device.VendorId == 0x046D && device.ProductId is int logi &&

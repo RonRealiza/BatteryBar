@@ -6,15 +6,15 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Пять устройств на панели задач. Зелёная молния рядом с мышью показывает, что она заряжается."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.5.0.md">Что нового в 0.5.0</a>　·　<a href="#devices">Совместимость</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Скачать BatteryBar для Windows</strong></a>　·　<a href="releases/v0.5.1.md">Что нового в 0.5.1</a>　·　<a href="#devices">Совместимость</a></p>
 
-## Что нового в 0.5.0
+## Что нового в 0.5.1
 
-В разделе **Настройки → Устройства** видно, для каких моделей уже проверено чтение заряда. Если показания совпадают с фактическим зарядом, нажмите **«Подтвердить работу»**, укажите модель и способ подключения. Проверьте текст перед публикацией на GitHub.
+Откройте **Настройки → Устройства → Каталог совместимости**. В каталоге 161 вариант подключения для 97 моделей и семейств. Поиск по названию и USB-коду работает без интернета. Выберите тип устройства и способ подключения. Если несколько моделей используют один приёмник, сверьте ревизию. По номеру заявки можно открыть отчёт владельца на GitHub.
 
-<p align="center"><img src="docs/screenshots/confirm-ru.png" width="410" alt="Предпросмотр подтверждения для гарнитуры HyperX Cloud III Wireless с приёмником 2,4 ГГц"></p>
+<p align="center"><img src="docs/screenshots/catalog-ru.png" width="556" alt="Поиск по 1D57:FA60 показывает две версии Attack Shark X11 с разными статусами поддержки"></p>
 
-Раскройте **«Устройства Windows»**, чтобы найти приёмник, обновить список или сообщить о проблеме. [Изменения для конкретных моделей и ограничения](releases/v0.5.0.md)
+В разделе **«Устройства Windows»** нажмите **«Каталог совместимости»** рядом с известным USB-кодом, чтобы сразу увидеть совпадения. [Изменения для конкретных моделей и ограничения](releases/v0.5.1.md)
 
 ## Начало работы
 
@@ -91,9 +91,11 @@ BatteryBar читает заряд через Bluetooth, USB и приёмник
 | Мыши на чипе CompX: LAMZU TORN и Atlantis, VXE R1, VGN, io Ergo, Lunacy и другие (ресивер и кабель) | 🧪 должно работать |
 | Мышь LAMZU Maya X (ресивер 8K, ресивер 1K и кабель) | ✅ проверено на Maya X с ресивером 8K и по кабелю |
 | Attack Shark X11 (`1D57:FA60`) | ✅ [подтверждено пользователем](https://github.com/RonRealiza/BatteryBar/issues/63) |
+| Attack Shark X11 (LXDDZ, `1D57:FA60`) | 🧪 [ждём проверки заряда владельцем](https://github.com/RonRealiza/BatteryBar/issues/102) |
 | Attack Shark X11PRO V2 и Furycube G11 (`1D57:FA60`) | 🧪 экспериментальная поддержка через приёмник 2,4 ГГц |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 экспериментально, USB и 2,4 ГГц |
-| IO Nova SE / SE V2, Attack Shark X6, R1, X3 Max, V3 Pro, X11 SE / Pro и X8 Pro | 🧪 пассивное чтение с приёмника, для IO Nova также кабель 1D57:2015 |
+| Attack Shark X6 (Beken, 2.4 GHz, `1D57:FA60`) | ✅ [подтверждено пользователем](https://github.com/RonRealiza/BatteryBar/issues/104) |
+| IO Nova SE / SE V2, Attack Shark R1, X3 Max, V3 Pro, X11 SE / Pro и X8 Pro | 🧪 пассивное чтение с приёмника, для IO Nova также кабель 1D57:2015 |
 | Bloody R72 / R73 / R76 / R77 и совместимые с AJAZZ AJ139 V2 MC / V3 MC мыши | 🧪 отдельные версии приёмников |
 | Attack Shark G3 Pro (`1D57:FA60`, маркер `0E`) | ✅ [показание подтверждено](https://github.com/RonRealiza/BatteryBar/issues/68) |
 | HECATE G3M Pro, EWEADN S9SE, 2.4G Mouse (`32C2:0064`) | 🧪 через приёмник 2,4 ГГц |
@@ -124,6 +126,12 @@ BatteryBar читает заряд через Bluetooth, USB и приёмник
 </details>
 
 В [каталоге USB-устройств](docs/receivers.md) перечислены 298 пар VID/PID одного из модулей. Один идентификатор может встречаться у нескольких моделей.
+
+### Как подтвердить работу устройства
+
+Если показания совпадают с фактическим зарядом, нажмите **«Подтвердить работу»**, укажите модель и способ подключения. Проверьте текст перед публикацией на GitHub.
+
+<p align="center"><img src="docs/screenshots/confirm-ru.png" width="410" alt="Предпросмотр подтверждения для гарнитуры HyperX Cloud III Wireless с приёмником 2,4 ГГц"></p>
 
 ### Устройство не определяется или заряд неверный?
 

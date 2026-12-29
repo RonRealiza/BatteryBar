@@ -9,7 +9,9 @@ namespace BatteryBar.Providers;
 // models. Listen only on the telemetry collection, never send a command.
 internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
 {
-    internal static volatile string LastBattery = "no battery frame observed";
+    // Reports select a VID/PID group. A cable sample cannot explain a silent receiver.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, string> Diagnostics = new();
+    internal static string LastBattery(int pid) => Diagnostics.GetValueOrDefault(pid, "no active listener");
 
     internal static string? Diagnostic(ReadOnlySpan<byte> frame) =>
         frame is [3, var marker, 0x40 or 0x41, var state, var value]
@@ -18,6 +20,9 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
     private sealed class Listener(HidStream stream, Confirmation confirmation) : IDisposable
     {
         private readonly Confirmation _confirmation = confirmation;
+        private string? _observation;
+        internal string Observation => _observation == null ? "no battery frame observed" :
+            $"{_observation}, age={(Environment.TickCount64 - _lastSample) / 1000}s";
         private long _nextLog;
         private long _lastSample;
 
@@ -38,11 +43,13 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 // Allow sparse broadcasts across monitor ticks, but never
                 // confirm an old sample after a long pause.
                 if (Environment.TickCount64 - _lastSample > 30000) _confirmation.Accept([]);
-                confirmed = _confirmation.Accept(frame.AsSpan(0, n)) ?? confirmed;
+                var sample = _confirmation.Accept(frame.AsSpan(0, n));
+                confirmed = sample ?? confirmed;
                 if (Diagnostic(frame.AsSpan(0, n)) is { } info)
                 {
                     _lastSample = Environment.TickCount64;
-                    LastBattery = info;
+                    _observation = info + (sample != null ? " (confirmed)" :
+                        _confirmation.Pending ? " (waiting for repeat)" : " (unsupported or invalid sample)");
                     if (Environment.TickCount64 < _nextLog) continue;
                     Log.Write(info);
                     _nextLog = Environment.TickCount64 + 60000;
@@ -67,10 +74,14 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             ("G11 2.4G", "FURYCUBE") => "Furycube G11",
             _ => null
         };
-        // #63 shares its USB name with other FA60 mice. Check the marker too.
+        // Shared USB names require a matching telemetry marker.
+        // #98/#104 verified the Beken 2.4 GHz variant only. Keep the existing settings ID.
+        private readonly bool _beken = pid == 0xFA60 && product.Trim().Equals("2.4G Wireless Device", StringComparison.OrdinalIgnoreCase)
+            && maker.Trim().Equals("Beken", StringComparison.OrdinalIgnoreCase);
         private readonly bool _generic = product.Trim().Equals("2.4G Wireless Device", StringComparison.OrdinalIgnoreCase)
             && string.IsNullOrWhiteSpace(maker);
         private (byte Marker, byte Event, byte State, byte Level)? _previous;
+        internal bool Pending => _previous.HasValue;
 
         private string? Identify(byte code)
         {
@@ -86,9 +97,10 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                 (pid == 0xFA61 && code != 0x10)) return null;
             if (_model != null) return _model;
             if (code == 0x24 && (_generic || label is "" or "V6" or "ATTACK SHARK V6")) return "Attack Shark V6";
-            if (pid == 0xFA60 && code == 0x10 && label == "2.4G WIRELESS DEVICE" &&
-                maker.Trim().Equals("Beken", StringComparison.OrdinalIgnoreCase)) return "Attack Shark X6 / R1";
-            if (_generic && code == 0x55) return "Attack Shark X11";
+            if (_beken && code == 0x10) return "Attack Shark X6 / R1";
+            // #102 shares the generic name. Keep the manufacturer exception specific to X11.
+            if (code == 0x55 && (_generic || (pid == 0xFA60 && label == "2.4G WIRELESS DEVICE" &&
+                maker.Trim().Equals("LXDDZ", StringComparison.OrdinalIgnoreCase)))) return "Attack Shark X11";
             if (_generic && code == 0x0E) return "Attack Shark G3 Pro";
             string? model = code switch
             {
@@ -131,18 +143,20 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
             int level = marker == 0x10 && _model == null ? frame[4] * 10 : frame[4];
             return new("xenta:fa60:" + key, model, DeviceKind.Mouse, level,
                 frame[3] switch { 1 => ChargeState.Discharging, 3 => ChargeState.Charging, _ => ChargeState.Unknown })
-                { Transport = pid == 0x2015 ? "USB" : "2.4" };
+                { Transport = pid == 0x2015 ? "USB" : "2.4", VerifiedX6Receiver = marker == 0x10 && _beken };
         }
     }
 
     public IEnumerable<DeviceBattery> Poll()
     {
         var present = new HashSet<string>();
+        var observations = new Dictionary<int, HashSet<string>>();
         var result = new List<DeviceBattery>();
         foreach (var dev in DeviceList.Local.GetHidDevices(0x1D57)
             .Where(d => d.ProductID is 0xFA60 or 0xFA61 or 0x2015).OrderBy(d => d.ProductID))
         {
             string path = dev.DevicePath;
+            if (!observations.ContainsKey(dev.ProductID)) observations[dev.ProductID] = [];
             try
             {
                 if (!_listeners.TryGetValue(path, out var listener))
@@ -158,16 +172,22 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
                         confirm = new Confirmation(product, maker, dev.ProductID);
                     }
                     catch (System.IO.IOException) { confirm = new Confirmation(pid: dev.ProductID); }
-                    if (!dev.TryOpen(out var stream)) continue;
+                    if (!dev.TryOpen(out var stream))
+                    {
+                        observations[dev.ProductID].Add("open failed");
+                        continue;
+                    }
                     _listeners[path] = listener = new Listener(stream, confirm);
                 }
                 if (listener.Drain() is { } reading) result.Add(reading);
+                observations[dev.ProductID].Add(listener.Observation);
                 present.Add(path);
             }
             catch (Exception ex) { Log.Error(Name, ex); }
         }
-        if (present.Count == 0) LastBattery = "no active listener";
-        else if (LastBattery == "no active listener") LastBattery = "no battery frame observed";
+        foreach (int pid in Diagnostics.Keys.Except(observations.Keys)) Diagnostics.TryRemove(pid, out _);
+        foreach (var (pid, entries) in observations)
+            Diagnostics[pid] = entries.Count == 0 ? "no active listener" : string.Join("; ", entries.Order().Take(4));
         foreach (string key in _listeners.Keys.Except(present).ToArray())
             if (_listeners.Remove(key, out var old)) old.Dispose();
         return result.DistinctBy(d => d.Id).ToArray();
@@ -177,5 +197,6 @@ internal sealed class AttackSharkProvider : IBatteryProvider, IDisposable
     {
         foreach (var listener in _listeners.Values) listener.Dispose();
         _listeners.Clear();
+        Diagnostics.Clear();
     }
 }

@@ -6,15 +6,15 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.5.0.md#english">What's new in 0.5.0</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.5.1.md#english">What's new in 0.5.1</a>　·　<a href="#devices">Compatibility</a></p>
 
-## What's new in 0.5.0
+## What's new in 0.5.1
 
-See which devices have verified support in **Settings → Devices**. If the battery level matches your device, select **Confirm compatibility**, enter the model and connection type, then review the public issue before posting it on GitHub.
+Open **Settings → Devices → Compatibility catalog** to search 161 connection profiles across 97 models and families offline by name or USB ID. Filter by device and connection type. A shared receiver ID can match several models. Check the revision and follow the issue number to read the owner's report.
 
-<p align="center"><img src="docs/screenshots/confirm-en.png" width="410" alt="Compatibility preview for a HyperX Cloud III Wireless headset connected over 2.4 GHz"></p>
+<p align="center"><img src="docs/screenshots/catalog-en.png" width="556" alt="Receiver 1D57:FA60 shared by multiple mice, including two Attack Shark X11 variants with different support status"></p>
 
-Expand **Windows devices** to find a receiver, refresh the list or report a problem. [Device changes and limitations](releases/v0.5.0.md#english)
+In **Windows devices**, select **Compatibility catalog** next to a known USB ID to search for it directly. [Device changes and limitations](releases/v0.5.1.md#english)
 
 ## Get started
 
@@ -89,9 +89,11 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | CompX-based mice: LAMZU TORN and Atlantis, VXE R1, VGN, io Ergo, Lunacy and others (receiver and cable) | 🧪 should work |
 | LAMZU Maya X mouse (8K receiver, 1K receiver and cable) | ✅ tested with Maya X on the 8K receiver and over the cable |
 | Attack Shark X11 (`1D57:FA60`) | ✅ [confirmed by a user](https://github.com/RonRealiza/BatteryBar/issues/63) |
+| Attack Shark X11 (LXDDZ, `1D57:FA60`) | 🧪 [awaiting a reading from the owner](https://github.com/RonRealiza/BatteryBar/issues/102) |
 | Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
 | Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
-| IO Nova SE / SE V2, Attack Shark X6, R1, X3 Max, V3 Pro, X11 SE / Pro and X8 Pro | 🧪 passive receiver readings, also USB 1D57:2015 for IO Nova |
+| Attack Shark X6 (Beken, 2.4 GHz, `1D57:FA60`) | ✅ [confirmed by a user](https://github.com/RonRealiza/BatteryBar/issues/104) |
+| IO Nova SE / SE V2, Attack Shark R1, X3 Max, V3 Pro, X11 SE / Pro and X8 Pro | 🧪 passive receiver readings, also USB 1D57:2015 for IO Nova |
 | Bloody R72 / R73 / R76 / R77 and AJAZZ AJ139 V2 MC / V3 MC compatible mice | 🧪 select receivers |
 | Attack Shark G3 Pro (`1D57:FA60`, marker `0E`) | ✅ [level confirmed](https://github.com/RonRealiza/BatteryBar/issues/68) |
 | HECATE G3M Pro, EWEADN S9SE, 2.4G Mouse (`32C2:0064`) | 🧪 2.4 GHz receivers |
@@ -122,6 +124,12 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 </details>
 
 The [USB catalog](docs/receivers.md) lists 298 VID/PID pairs for one of the device modules. Several models may share the same identifier.
+
+### Confirm compatibility
+
+See which devices have verified support in **Settings → Devices**. If the battery level matches your device, select **Confirm compatibility**, enter the model and connection type, then review the public issue before posting it on GitHub.
+
+<p align="center"><img src="docs/screenshots/confirm-en.png" width="410" alt="Compatibility preview for a HyperX Cloud III Wireless headset connected over 2.4 GHz"></p>
 
 ### Missing device or incorrect battery level?
 
