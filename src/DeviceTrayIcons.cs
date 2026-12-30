@@ -35,8 +35,10 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
         _taskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
         // Обычное скрытое окно верхнего уровня: только такие получают широковещательное TaskbarCreated.
         CreateHandle(new CreateParams { Caption = "BatteryBar.Tray" });
+        Activity = new G75Activity(Handle);
     }
 
+    internal G75Activity Activity { get; }
     private bool _levelColors;
     public void Update(IReadOnlyList<DeviceBattery> devices, bool levelColors)
     {
@@ -102,7 +104,9 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
     internal static string Tooltip(DeviceBattery d)
     {
         string percent = d.Percent is { } p ? $"{p}%" : "?";
-        return $"{d.Name}: {percent} · {L.Status(d)} · {L.Detail(d)}";
+        string detail = $"{d.Name}: {percent} · {L.Status(d)} · {L.Detail(d)}";
+        return d.Remaining is TimeSpan time
+            ? $"{detail}\n{L.Estimate(time)} · {L.ForecastDetail(d.Confidence)}" : detail;
     }
 
     /// <summary>
@@ -174,7 +178,8 @@ internal sealed class DeviceTrayIcons : NativeWindow, IDisposable
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == (int)_taskbarCreated)
+        if (m.Msg == 0x00FF) Activity?.OnInput(m.LParam);
+        else if (m.Msg == (int)_taskbarCreated)
         {
             // Проводник перезапустился — иконки пропали, добавляем заново.
             foreach (var id in _icons.Keys.ToList())

@@ -23,6 +23,8 @@ internal static class CompatibilityChecks
               !CompatibilityCatalog.Search("Maya X", link: CatalogLink.Bluetooth).Any(), "empty catalog intersections");
         check(CompatibilityCatalog.Search("Attack Shark R5 Ultra").Count() == 2 &&
               CompatibilityCatalog.Search("  ").Count() == catalog.Count, "use provider profile table");
+        check(CompatibilityCatalog.Search("373E:0047").Single() is { Verified: true, Issue: 110 } &&
+              !CompatibilityCatalog.Search("373E:0046").Single().Verified, "#110 radio only");
         var x11Profiles = CompatibilityCatalog.Search("Attack Shark X11").Where(x => x.Model == "Attack Shark X11").ToArray();
         check(x11Profiles.Single(x => x.Issue == 63).Verified && !x11Profiles.Single(x => x.Issue == 102).Verified,
               "separate experimental X11 revision");
@@ -37,6 +39,14 @@ internal static class CompatibilityChecks
               !DeviceSupport.CanConfirm(mouse with { Sleeping = true }) &&
               !DeviceSupport.CanConfirm(mouse with { Stale = true }) &&
               !DeviceSupport.CanConfirm(mouse with { Percent = null }), "only confirm current readings");
+        var r5 = mouse with { Id = "family:R5Ultra:Attack Shark R5 Ultra", Transport = "2.4" };
+        check(DeviceSupport.Status(r5) == L.VerifiedSupport &&
+              DeviceSupport.Status(r5 with { Transport = "USB" }) != L.VerifiedSupport, "#110 active transport");
+        var compx = new ReportCandidate("2.4G Wireless Receiver", 0x25A7, 0xFA7C, null, true);
+        var keyboard = compx with { VendorId = 0x3554, ProductId = 0xFA09 };
+        var activeMouse = mouse with { Id = "family:Split:CompX" };
+        check(DeviceSupport.CandidateStatus(compx, [activeMouse]) == L.BatteryRead &&
+              DeviceSupport.CandidateStatus(keyboard, [activeMouse]) == L.TrialSupport, "#113 separate receivers");
         var receiver = new ReportCandidate("Hide Wireless  (291D:385D)", 0x291D, 0x385D, null, true);
         check(CompatibilityCatalog.LookupId(receiver) == "291D:385D" &&
               CompatibilityCatalog.LookupId(receiver with { VendorId = null, ProductId = null }) == null &&

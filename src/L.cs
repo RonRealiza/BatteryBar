@@ -102,7 +102,26 @@ public static class L
         string age = minutes == 0 ? T("только что", "just now", "ahora") : T($"{minutes} мин назад", $"{minutes} min ago", $"hace {minutes} min");
         return link + " · " + T("обновлено ", "updated ", "actualizado ") + age;
     }
-    internal static string Estimate(TimeSpan t) => T($"Осталось ≈ {(int)t.TotalHours} ч {t.Minutes} мин", $"≈ {(int)t.TotalHours} h {t.Minutes} min left", $"Quedan ≈ {(int)t.TotalHours} h {t.Minutes} min");
+    internal static string Confidence(ForecastConfidence value) => value switch
+    {
+        ForecastConfidence.High => T("Высокая", "High", "Alta"),
+        ForecastConfidence.Medium => T("Средняя", "Medium", "Media"),
+        ForecastConfidence.Low => T("Низкая", "Low", "Baja"),
+        _ => T("За сеанс", "Session", "Sesión")
+    };
+    internal static string ForecastHint(ForecastConfidence value) => value == ForecastConfidence.Session
+        ? T("Прогноз по расходу за текущий сеанс.", "Based on the current session.", "Según el consumo de esta sesión.")
+        : T($"Прогноз активной работы по последним циклам без учёта сна. Уверенность в оценке — {Confidence(value).ToLowerInvariant()}.",
+            $"Estimated active time based on recent cycles, excluding sleep. Confidence — {Confidence(value).ToLowerInvariant()}.",
+            $"Tiempo de uso según los últimos ciclos, sin contar el reposo. Confianza {Confidence(value).ToLowerInvariant()}.");
+    internal static string ForecastSource(ForecastConfidence value) => value == ForecastConfidence.Session
+        ? Confidence(value) : T("По истории", "History", "Historial");
+    internal static string ForecastDetail(ForecastConfidence value) => value == ForecastConfidence.Session
+        ? Confidence(value) : T($"Уверенность — {Confidence(value).ToLowerInvariant()}",
+            $"{Confidence(value)} confidence", $"Confianza {Confidence(value).ToLowerInvariant()}");
+    internal static string Estimate(TimeSpan t) => t.TotalHours < 1
+        ? T($"Осталось ≈ {Math.Max(1, t.Minutes)} мин", $"≈ {Math.Max(1, t.Minutes)} min left", $"Quedan ≈ {Math.Max(1, t.Minutes)} min")
+        : T($"Осталось ≈ {(int)t.TotalHours} ч {t.Minutes} мин", $"≈ {(int)t.TotalHours} h {t.Minutes} min left", $"Quedan ≈ {(int)t.TotalHours} h {t.Minutes} min");
     internal static string Status(DeviceBattery d) => d.Offline ? Offline : d.Stale ? Stale : d.Sleeping ? Sleeping : d.State switch
     {
         ChargeState.Charging => Charging,

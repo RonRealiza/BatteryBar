@@ -104,6 +104,11 @@ internal static class CompatibilityCatalog
             new("MCHOSE S9 PRO", audio, radio, "291D:385D", Issue: 68),
             new("MCHOSE V9 PRO", audio, radio, "291D:385D"),
             new("MCHOSE V9 Turbo+", audio, radio, "3837:600A"),
+            new("FIFINE HT6", audio, radio, "3142:00C3", Issue: 109),
+            new("MCHOSE K7 V2 Ultra+", mouse, radio, "3837:1018", Issue: 94),
+            new("MCHOSE G75 V2", keys, radio, "3837:3033", Issue: 89),
+            new("Razer BlackShark V3 X", audio, radio, "1532:057D", Issue: 106),
+            new("Razer BlackShark V3 X", audio, usb, "1532:057C", Issue: 106),
             new("MCHOSE K7 Ultra", mouse, radio, "3837:4150"),
             new("Logitech G435", audio, radio, "046D:0ADF", Note: "voltage"),
             new("Logitech G435", audio, radio, "046D:0ACB", Note: "manual"),
@@ -143,7 +148,9 @@ internal static class CompatibilityCatalog
                 continue;
             var kind = profile.Protocol == Family.Keychron && (profile.Name.Contains("BM25") || profile.Name.Contains("G6 HE"))
                 ? keys : FamilyProvider.Kind(profile.Protocol);
-            rows.Add(new(profile.Name, kind, profile.Cable ? usb : radio, $"{id >> 16:X4}:{id & 0xFFFF:X4}"));
+            int? confirmation = id == 0x373E_0047 ? 110 : null;
+            rows.Add(new(profile.Name, kind, profile.Cable ? usb : radio, $"{id >> 16:X4}:{id & 0xFFFF:X4}",
+                Verified: confirmation.HasValue, Issue: confirmation));
         }
         return rows.OrderBy(r => r.Model, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Link)
             .ThenBy(r => r.UsbId).ToArray();

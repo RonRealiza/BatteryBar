@@ -6,15 +6,13 @@
 
 <p align="center"><img src="docs/screenshots/taskbar.png" width="760" alt="Five devices on the taskbar. A green lightning bolt shows that the mouse is charging."></p>
 
-<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.5.1.md#english">What's new in 0.5.1</a>　·　<a href="#devices">Compatibility</a></p>
+<p align="center"><a href="https://github.com/RonRealiza/BatteryBar/releases/latest"><strong>Download BatteryBar for Windows</strong></a>　·　<a href="releases/v0.5.2.md#english">What's new in 0.5.2</a>　·　<a href="#devices">Compatibility</a></p>
 
-## What's new in 0.5.1
+## What's new in 0.5.2
 
-Open **Settings → Devices → Compatibility catalog** to search 161 connection profiles across 97 models and families offline by name or USB ID. Filter by device and connection type. A shared receiver ID can match several models. Check the revision and follow the issue number to read the owner's report.
+**How much time is left?** Click a taskbar icon to see an estimate based on your current session or previous discharge cycles. You can also hover over a device icon to check the time remaining.
 
-<p align="center"><img src="docs/screenshots/catalog-en.png" width="556" alt="Receiver 1D57:FA60 shared by multiple mice, including two Attack Shark X11 variants with different support status"></p>
-
-In **Windows devices**, select **Compatibility catalog** next to a known USB ID to search for it directly. [Device changes and limitations](releases/v0.5.1.md#english)
+Experimental support is available for **FIFINE HT6, MCHOSE K7 V2 Ultra+, MCHOSE G75 V2 and Razer BlackShark V3 X**. An owner confirmed the Attack Shark R5 Ultra works with its 2.4 GHz receiver. [Changes and limitations](releases/v0.5.2.md#english)
 
 ## Get started
 
@@ -24,9 +22,12 @@ In **Windows devices**, select **Compatibility catalog** next to a known USB ID 
 
 ## See all your devices at a glance
 
-<p align="center"><img src="docs/screenshots/overview-en.png" width="390" alt="Battery overview with connection type and last update for three devices"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/overview-en-light.png"><img src="docs/screenshots/overview-en.png" width="390" alt="Mouse forecast based on past cycles and headset estimate based on this session"></picture></p>
 
-Check which devices are charging and when each one last responded. For devices that report a discharging state, BatteryBar estimates time remaining after at least 20 minutes and a drop of three percentage points. The estimate uses the current session and resets after sleep, charging or a long gap in readings.
+The estimate shows **active use remaining** while the device reports that it is discharging.
+
+- **Session** needs at least 20 minutes of use and a drop of three percentage points.
+- **History** uses up to five recent cycles when recording is enabled. After two qualifying cycles, you can get an estimate right after restarting. BatteryBar excludes sleep and adjusts for current usage. More filled bars indicate more consistent drain.
 
 ### Battery alerts
 
@@ -73,6 +74,10 @@ BatteryBar supports Windows 11 and Windows 10 x64 from version 1809 (build 17763
 
 BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Support varies by model, hardware revision and firmware. Tested devices include Logitech PRO X Superlight 2, Zornher ZH870, HyperX Cloud III Wireless, AirPods Pro 2 and DualSense.
 
+Open **Settings → Devices → Compatibility catalog** to browse 166 connection profiles for 101 models and families offline. Search by name or VID:PID and check the connection type and revision. Different models can share a USB ID.
+
+<p align="center"><img src="docs/screenshots/catalog-en.png" width="556" alt="MCHOSE receivers in the catalog with links to reports"></p>
+
 <details>
 <summary><strong>All device families and test status</strong></summary>
 
@@ -91,7 +96,10 @@ BatteryBar reads battery levels over Bluetooth, USB and 2.4 GHz receivers. Suppo
 | Attack Shark X11 (`1D57:FA60`) | ✅ [confirmed by a user](https://github.com/RonRealiza/BatteryBar/issues/63) |
 | Attack Shark X11 (LXDDZ, `1D57:FA60`) | 🧪 [awaiting a reading from the owner](https://github.com/RonRealiza/BatteryBar/issues/102) |
 | Attack Shark X11PRO V2 and Furycube G11 (`1D57:FA60`) | 🧪 experimental support via 2.4 GHz receiver |
-| Attack Shark R5 Ultra (`373E:0046`, `373E:0047`) | 🧪 experimental, USB and 2.4 GHz |
+| Attack Shark R5 Ultra | ✅ [2.4 GHz receiver](https://github.com/RonRealiza/BatteryBar/issues/110) (`373E:0047`) · 🧪 cable (`373E:0046`) |
+| FIFINE HT6 (`3142:00C3`) and MCHOSE K7 V2 Ultra+ (`3837:1018`) | 🧪 receiver |
+| MCHOSE G75 V2 (`3837:3033`) | 🧪 after keyboard activity, at most once every 10 minutes |
+| Razer BlackShark V3 X | 🧪 receiver (`1532:057D`) and cable (`1532:057C`) share one icon |
 | Attack Shark X6 (Beken, 2.4 GHz, `1D57:FA60`) | ✅ [confirmed by a user](https://github.com/RonRealiza/BatteryBar/issues/104) |
 | IO Nova SE / SE V2, Attack Shark R1, X3 Max, V3 Pro, X11 SE / Pro and X8 Pro | 🧪 passive receiver readings, also USB 1D57:2015 for IO Nova |
 | Bloody R72 / R73 / R76 / R77 and AJAZZ AJ139 V2 MC / V3 MC compatible mice | 🧪 select receivers |
@@ -147,6 +155,8 @@ Open **Device not detected or not working correctly?** in Settings. Select the d
 ## Privacy and updates
 
 BatteryBar runs locally without accounts or telemetry. The installed version stores settings and logs in `%LOCALAPPDATA%\BatteryBar`. The portable version uses the adjacent `data` folder. BatteryBar checks GitHub for updates at startup and every 12 hours. You can turn automatic checks off. Reports are published only when you submit them on GitHub.
+
+To avoid waking the MCHOSE G75 V2, BatteryBar checks for keyboard activity only while a matching receiver is present. It reads the source device handle and tracks when the keyboard was active. It does not read key codes or typed text.
 
 ---
 

@@ -15,6 +15,31 @@ void Check(bool ok, string name)
 }
 
 var aula = new AulaProvider();
+byte[] frame113 = new byte[20];
+frame113[0] = 0x13;
+frame113[1] = 0x4A;
+frame113[^1] = 0x5D;
+Check(AulaProvider.Reject(frame113, 0) == "empty reply or echo", "#113 skip echo");
+frame113[4] = 2;
+frame113[5] = 47;
+frame113[6] = 1;
+frame113[^1] = 0x8F;
+Check(AulaProvider.Reject(frame113, 1) == null && aula.Parse(frame113)?.Percent == 47, "#113 late battery reply");
+frame113[^1] = 0;
+Check(AulaProvider.Reject(frame113, 1) == "bad checksum", "#113 bad late checksum");
+frame113[2] = 1;
+Check(AulaProvider.Reject(frame113, 1) == null && AulaProvider.Reject(frame113, 0) != null, "#81 alternate only");
+Check(AulaProvider.Reject(frame113.AsSpan(0, 7), 1) != null, "#113 truncated");
+const string razer107 = "Razer Barracuda X 2.4";
+Check(!BarracudaInterface(0x0550, razer107, 3, 0, () => throw new Exception()), "#107 consumer only");
+Check(!BarracudaInterface(0x0550, razer107, 64, 64, () => false) &&
+      !BarracudaInterface(0x0552, razer107, 64, 64, () => true) &&
+      BarracudaInterface(0x0550, razer107, 64, 64, () => true), "#107 vendor interface");
+var gate107 = new BarracudaGate();
+var sample107 = gate107.Read(0, () => new("test", razer107, DeviceKind.Headset, 50, ChargeState.Unknown));
+Check(sample107?.UpdatedUtc > DateTime.MinValue && gate107.Read(59999, () => throw new Exception()) == sample107, "#107 refresh cache");
+Check(gate107.Read(60000, () => null) == null && gate107.Read(179999, () => throw new Exception()) == null &&
+      gate107.Read(180000, () => sample107)?.Percent == 50, "#107 backoff and recovery");
 Check(aula.Parse([0x13, 0x4A, 1, 0, 2, 100, 0x11, 0]) is { Percent: 100, State: ChargeState.Unknown }, "#33");
 Check(aula.Parse([0x13, 0x4A, 1, 0, 2, 0, 0x11]) == null, "AULA invalid level");
 Check(aula.Parse([0x13, 0x4A, 1, 0, 2, 50, 0xFF]) == null, "AULA invalid state");
@@ -581,4 +606,5 @@ foreach (var (language, title) in new[] { (Language.Russian,"Оформлени�
     Check(L.AppearanceHeader == title && L.UpdateDownloading(73).Contains("73%"), "localized appearance and progress");
 }
 CompatibilityChecks.Run(Check);
+Release052Checks.Run(Check);
 Console.WriteLine($"{count} checks passed");

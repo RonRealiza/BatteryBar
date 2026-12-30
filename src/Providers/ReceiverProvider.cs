@@ -14,13 +14,54 @@ internal sealed class ReceiverProvider : IBatteryProvider
     private readonly HashSet<string> _silent = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), string> Diagnostics = new();
     internal static string? LastCheck(int vid, int pid) => Diagnostics.GetValueOrDefault((vid, pid));
+
+    // YS-Tech uses remote mode during a battery query. Manual refreshes
+    // must not repeatedly switch modes. Keep the actual sample time between rounds.
+    internal sealed class BarracudaGate
+    {
+        private long _next;
+        private int _failures;
+        private DeviceBattery? _last;
+
+        internal DeviceBattery? Read(long now, Func<DeviceBattery?> query)
+        {
+            if (now < _next) return _last;
+            _last = null;
+            try
+            {
+                if (query() is { } sample) _last = sample with { UpdatedUtc = DateTime.UtcNow };
+                return _last;
+            }
+            finally
+            {
+                _failures = _last == null ? Math.Min(5, _failures + 1) : 0;
+                _next = now + 60_000L * Math.Min(30, 1 << _failures);
+            }
+        }
+    }
+
+    private readonly Dictionary<string, BarracudaGate> _bridges = new(StringComparer.OrdinalIgnoreCase);
+    internal static bool IsBarracuda(int vid, int pid) => vid == 0x1532 && pid is 0x054E or 0x0550;
+
+    internal static bool BarracudaInterface(int pid, string? name, int input, int output, Func<bool> vendorUsage) =>
+        input == 64 && output == 64 && pid is 0x054E or 0x0550 &&
+        string.Equals(name?.Trim(), pid == 0x054E ? "Razer Barracuda X" : "Razer Barracuda X 2.4",
+            StringComparison.OrdinalIgnoreCase) && vendorUsage();
+
+    private bool _missingHt6;
+    public bool MissingReading(string id) => id == "fifine:ht6" && _missingHt6;
+
     public string Name => "receivers";
     public TimeSpan PollInterval => TimeSpan.FromSeconds(15);
 
     public IEnumerable<DeviceBattery> Poll()
     {
         var result = new List<DeviceBattery>();
-        foreach (var dev in DeviceList.Local.GetHidDevices())
+        var devices = DeviceList.Local.GetHidDevices().ToArray();
+        var matched = new HashSet<int>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // V3 X cable has priority. Both transports use the same persistent identity.
+        foreach (var dev in devices.OrderByDescending(d => (d.VendorID, d.ProductID) == (0x1532, 0x057C)))
         {
             try
             {
@@ -37,10 +78,18 @@ internal sealed class ReceiverProvider : IBatteryProvider
                 }
                 Func<DeviceBattery?>? read = (dev.VendorID, dev.ProductID) switch
                 {
-                    (0x1532, 0x054E) when Matches(dev, "Razer Barracuda X", 0xFF000001)
+                    (0x1532, 0x054E or 0x0550) when BarracudaInterface(dev.ProductID, dev.GetProductName(),
+                        dev.GetMaxInputReportLength(), dev.GetMaxOutputReportLength(), () => HasUsage(dev, 0xFF000001))
                         => () => WithStream(s => ReceiverLink.Barracuda(dev, s)),
-                    (0x1532, 0x0550) when Matches(dev, "Razer Barracuda X 2.4", 0xFF000001)
-                        => () => WithStream(s => ReceiverLink.Barracuda(dev, s)),
+                    (0x3142, 0x00C3) when Matches(dev, "fifine HT6 wireless", 0xFF900001) && BlkInterface(dev)
+                        => () => WithStream(s => Exchange(s, BlkRequest(), ReceiverProfiles.Ht6, 1200)),
+                    (0x3837, 0x1018) when dev.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase) &&
+                        Matches(dev, "MCHOSE K7 V2 Ultra+", 0xFF010001) && HasReports(dev, 0x4D)
+                        => () => WithStream(s => Exchange(s, ReceiverProfiles.K7Request(), ReceiverProfiles.K7)),
+                    (0x1532, 0x057C or 0x057D) when !result.Any(r => r.Id == "razer:blackshark:v3x") &&
+                        dev.DevicePath.Contains("mi_00", StringComparison.OrdinalIgnoreCase) && dev.GetMaxFeatureReportLength() == 64 &&
+                        Matches(dev, dev.ProductID == 0x057C ? "BlackShark V3 X USB" : "BlackShark V3 X", 0xFF820001)
+                        => () => WithStream(s => ReceiverProfiles.BlackShark(s, dev.ProductID == 0x057C)),
                     (0x3837, 0x4150) when Matches(dev, "MCHOSE K7 Ultra", 0xFF010001)
                         => () => ReceiverLink.K7(dev),
                     (0x291D, 0x385D) when Matches(dev, "MCHOSE V9 PRO", 0xFF900001) => () => WithStream(s => ReadV9(s, false)),
@@ -65,18 +114,38 @@ internal sealed class ReceiverProvider : IBatteryProvider
                     continue;
                 }
                 var key = (dev.VendorID, dev.ProductID);
-                bool observe = key is (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064);
-                if (observe) Diagnostics[key] = "matched, query incomplete";
-                DeviceBattery? reading;
-                try { reading = read(); }
-                catch (Exception ex)
+                bool bridge = IsBarracuda(dev.VendorID, dev.ProductID);
+                bool observe = bridge || key is (0x1532, 0x057C or 0x057D) or (0x3142, 0x00C3) or (0x3837, 0x1018) or (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064);
+
+                DeviceBattery? Query()
                 {
-                    if (observe) Diagnostics[key] = $"query failed: {ex.GetType().Name}";
-                    throw;
+                    if (!observe) return read();
+                    Diagnostics[key] = "matched, query incomplete";
+                    try
+                    {
+                        var sample = read();
+                        Diagnostics[key] = openFailed ? "open failed" :
+                            sample != null ? $"valid reply {sample.Percent}%" :
+                            replyDiagnostic ?? "opened, no valid battery reply";
+                        return sample;
+                    }
+                    catch (Exception ex)
+                    {
+                        Diagnostics[key] = $"query failed: {ex.GetType().Name}";
+                        throw;
+                    }
                 }
-                if (observe) Diagnostics[key] = openFailed ? "open failed" :
-                    reading != null ? $"valid reply {reading.Percent}%" :
-                    replyDiagnostic ?? "opened, no valid battery reply";
+
+                DeviceBattery? reading;
+                if (bridge)
+                {
+                    matched.Add(dev.ProductID);
+                    paths.Add(dev.DevicePath);
+                    if (!_bridges.TryGetValue(dev.DevicePath, out var gate))
+                        _bridges[dev.DevicePath] = gate = new BarracudaGate();
+                    reading = gate.Read(Environment.TickCount64, Query);
+                }
+                else reading = Query();
                 if (reading is { } battery)
                 {
                     _silent.Remove(dev.DevicePath);
@@ -87,6 +156,14 @@ internal sealed class ReceiverProvider : IBatteryProvider
             }
             catch (Exception ex) { Log.Error($"receiver {dev.VendorID:X4}:{dev.ProductID:X4}", ex); }
         }
+        _missingHt6 = devices.Any(d => (d.VendorID, d.ProductID) == (0x3142, 0x00C3)) &&
+            !result.Any(d => d.Id == "fifine:ht6");
+        foreach (var path in _bridges.Keys.Where(path => !paths.Contains(path)).ToArray()) _bridges.Remove(path);
+        foreach (int pid in new[] { 0x054E, 0x0550 })
+            if (!matched.Contains(pid))
+                Diagnostics[(0x1532, pid)] = devices.Any(d => d.VendorID == 0x1532 && d.ProductID == pid)
+                    ? "no matching FF00:0001 interface (64 in/out), query skipped"
+                    : "receiver absent at last scan";
         return result;
     }
 
@@ -96,6 +173,7 @@ internal sealed class ReceiverProvider : IBatteryProvider
         {
             0xFFB50001 => d.GetMaxInputReportLength() == 8 && d.GetMaxOutputReportLength() == 8,
             0xFFFF0002 => d.GetMaxFeatureReportLength() == 65 && d.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase),
+            0xFF010001 when d.ProductID == 0x1018 => d.GetMaxInputReportLength() == 64 && d.GetMaxOutputReportLength() == 64,
             0xFF010001 => d.GetMaxFeatureReportLength() == 65 && d.GetMaxInputReportLength() == 65 && d.GetMaxOutputReportLength() == 65,
             _ => d.GetMaxInputReportLength() == 64 && d.GetMaxOutputReportLength() == 64
         };

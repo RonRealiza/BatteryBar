@@ -110,6 +110,7 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             new ZornherProvider(),
             new AulaProvider(),
             new ReceiverProvider(),
+            new G75Provider(_deviceTray.Activity.Watch, _deviceTray.Activity.LastInput),
             new TelinkProvider(() => _settings.TelinkEnabled),
             new G435Provider(),
             _legacyHeadset,
@@ -137,7 +138,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
             foreach (var d in devices)
             {
                 if (!_estimates.TryGetValue(d.Id, out var estimate)) _estimates[d.Id] = estimate = new();
-                current.Add(d with { Remaining = estimate.Observe(d) });
+                var remaining = estimate.Observe(d, _history);
+                current.Add(d with { Remaining = remaining, Confidence = estimate.Confidence });
             }
             foreach (var old in _polled.Where(o => !devices.Any(d => d.Id == o.Id)))
             {
@@ -487,7 +489,8 @@ internal sealed class TrayApp : ApplicationContext, ISettingsHost
         var visible = VisibleDevices();
         string text = visible.Count == 0
             ? L.NoDevicesTooltip
-            : string.Join("\n", visible.Select(DeviceTrayIcons.Tooltip));
+            : string.Join("\n", visible.Select(d => visible.Count == 1 ? DeviceTrayIcons.Tooltip(d)
+                : $"{d.Name}: {d.Percent?.ToString() ?? "?"}%" + (d.Remaining is TimeSpan t ? $"  {L.Estimate(t)}" : $"  {L.Status(d)}")));
         // NotifyIcon.Text ограничен 127 символами.
         _tray.Text = text.Length > 127 ? text[..127] : text;
     }

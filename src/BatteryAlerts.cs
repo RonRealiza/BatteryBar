@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace BatteryBar;
 
@@ -57,28 +58,67 @@ internal sealed class BatteryAlerts
     }
 }
 
-// Session only. Ignore short samples, gaps, sleep, charging and small voltage fluctuations.
+internal enum ForecastConfidence { Session, Low, Medium, High }
+
 internal sealed class DischargeEstimate
 {
-    private int _start;
+    private int _start, _previous;
     private DateTime _since, _last;
-    public TimeSpan? Observe(DeviceBattery d)
+    private int _revision = -1;
+    private double[] _rates = [];
+    internal ForecastConfidence Confidence { get; private set; }
+
+    internal static double[] Rates(ChargePoint[] points) =>
+        ChargeHistory.RecentCycles(points, 5).Where(c => c.Drop >= 3)
+            .Select(c => c.Drop / c.Active.TotalHours).Order().ToArray();
+
+    public TimeSpan? Observe(DeviceBattery d, ChargeHistory? history = null)
     {
-        if (d.Sleeping || d.State != ChargeState.Discharging || d.Percent is not (> 0 and <= 100))
+        Confidence = ForecastConfidence.Session;
+        if (d.Sleeping || d.Offline || d.Stale || d.State != ChargeState.Discharging ||
+            d.Percent is not (> 0 and <= 100) || d.UpdatedUtc == default)
         {
             _last = default;
             return null;
         }
         int level = d.Percent.Value;
         var now = d.UpdatedUtc;
-        if (_last == default || now < _last || now - _last > TimeSpan.FromMinutes(3) || level > _start + 1)
+        if (_last == default || now < _last || now - _last > TimeSpan.FromMinutes(3) || level > _previous + 1)
         {
             _since = now;
             _start = level;
         }
         _last = now;
+        _previous = level;
         var elapsed = now - _since;
-        return elapsed >= TimeSpan.FromMinutes(20) && _start - level >= 3
-            ? TimeSpan.FromMinutes(elapsed.TotalMinutes * level / (_start - level)) : null;
+        double? current = elapsed >= TimeSpan.FromMinutes(20) && _start - level >= 3
+            ? (_start - level) / elapsed.TotalHours : null;
+        if (history is not { Enabled: true })
+        {
+            _revision = -1;
+            _rates = [];
+        }
+        else if (_revision != history.Revision)
+        {
+            _revision = history.Revision;
+            _rates = Rates(history.Read(d.Id, DateTime.MinValue));
+        }
+        if (_rates.Length < 2)
+            return current is double rate ? TimeSpan.FromHours(level / rate) : null;
+
+        // A single atypical cycle should not dominate the forecast.
+        int n = _rates.Length;
+        double median = (_rates[(n - 1) / 2] + _rates[n / 2]) / 2;
+        double spread = _rates.Max(r => Math.Abs(r / median - 1));
+        double blended = median;
+        if (current is double live)
+        {
+            spread = Math.Max(spread, Math.Abs(live / median - 1));
+            double weight = Math.Clamp(elapsed.TotalHours / 2, .2, .8);
+            blended += (live - median) * weight;
+        }
+        Confidence = spread > .5 ? ForecastConfidence.Low :
+            n >= 3 && spread <= .25 ? ForecastConfidence.High : ForecastConfidence.Medium;
+        return TimeSpan.FromHours(level / blended);
     }
 }

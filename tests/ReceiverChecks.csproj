@@ -12,7 +12,7 @@
     <Compile Include="../src/BatteryAlerts.cs;../src/ChargeHistory.cs" />
     <Compile Include="../src/ConnectionPairs.cs;../src/StateCheckpoint.cs;../src/Providers/LogitechProvider.cs" />
     <Compile Include="../src/TaskbarCompatibility.cs" />
-    <Compile Include="../src/Providers/ReceiverLink.cs" />
+    <Compile Include="../src/Providers/ReceiverLink.cs;../src/Providers/ReceiverProfiles.cs;../src/Providers/G75Provider.cs" />
     <Compile Include="../src/Providers/CompxMouseProvider.cs" />
     <Compile Include="../src/Providers/GraphiteProvider.cs" />
     <Compile Include="../src/Providers/AkkoProvider.cs" />

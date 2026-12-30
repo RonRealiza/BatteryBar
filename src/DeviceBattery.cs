@@ -21,6 +21,7 @@ internal sealed record DeviceBattery(string Id, string Name, DeviceKind Kind, in
     [System.Text.Json.Serialization.JsonIgnore] public bool Offline { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public bool Stale { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public DeviceOptions Options { get; init; } = DeviceOptions.Default;
+    [System.Text.Json.Serialization.JsonIgnore] public ForecastConfidence Confidence { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public TimeSpan? Remaining { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string? OriginalName { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public bool VerifiedX6Receiver { get; init; }

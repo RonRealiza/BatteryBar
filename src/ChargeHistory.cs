@@ -8,17 +8,19 @@ using System.Text.Json;
 
 namespace BatteryBar;
 
-internal readonly record struct ChargePoint(DateTime Utc, int Level, ChargeState State)
+internal readonly record struct ChargePoint(DateTime Utc, int Level, ChargeState State, bool Interrupted = false)
 {
     internal bool Charging => State is ChargeState.Charging or ChargeState.Full;
     internal bool Follows(ChargePoint previous) =>
-        Utc > previous.Utc && Utc - previous.Utc <= TimeSpan.FromMinutes(16);
+        !Interrupted && Utc > previous.Utc && Utc - previous.Utc <= TimeSpan.FromMinutes(16);
 }
 
 internal sealed class ChargeHistory(string path)
 {
     private readonly object _gate = new();
     private Dictionary<string, List<ChargePoint>> _series = new();
+    // Runtime only. A short sleep or a restart can fit between two ten-minute samples.
+    private readonly Dictionary<string, DateTime> _continuous = new();
     private bool _loaded, _dirty;
     private DateTime _nextPrune, _nextSave;
     internal volatile bool Enabled;
@@ -33,9 +35,10 @@ internal sealed class ChargeHistory(string path)
 
     internal void Record(IReadOnlyList<DeviceBattery> devices, DateTime now)
     {
-        if (!Enabled && now < _nextPrune) return;
         lock (_gate)
         {
+            if (!Enabled) _continuous.Clear();
+            if (!Enabled && now < _nextPrune) return;
             // While recording is off, only expire data from a previous opt-in.
             if (!Enabled && !_loaded && !File.Exists(path))
             {
@@ -59,15 +62,25 @@ internal sealed class ChargeHistory(string path)
                 foreach (var (key, points) in _series.ToArray())
                 {
                     if (points == null || points.RemoveAll(p => p.Utc < now.AddDays(-30) || p.Utc > now ||
-                        p.Level is < 0 or > 100 || !Enum.IsDefined(p.State)) > 0) _dirty = true;
+                        p.Level is < 0 or > 100 || !Enum.IsDefined(p.State)) > 0) { _dirty = true; Revision++; }
                     if (points == null || points.Count == 0) _series.Remove(key);
                 }
                 _nextPrune = now.AddHours(1);
             }
+            foreach (var id in _continuous.Keys.ToArray())
+                if (!Enabled || !devices.Any(d => d.Id == id && !d.Sleeping && !d.Offline && !d.Stale && d.Percent != null))
+                    _continuous.Remove(id);
             foreach (var d in Enabled ? devices : Array.Empty<DeviceBattery>())
             {
-                if (d.Offline || d.Sleeping || d.Stale || d.Percent is not (>= 0 and <= 100) ||
-                    d.UpdatedUtc > now || now - d.UpdatedUtc > TimeSpan.FromMinutes(5)) continue;
+                if (d.Offline || d.Sleeping || d.Stale || d.Percent is not (>= 0 and <= 100) || d.UpdatedUtc > now) continue;
+                bool gapInSession = !_continuous.TryGetValue(d.Id, out var seen) ||
+                    now - seen > TimeSpan.FromMinutes(3);
+                if (now - d.UpdatedUtc > TimeSpan.FromMinutes(5))
+                {
+                    if (!gapInSession) _continuous[d.Id] = now;
+                    continue;
+                }
+                _continuous[d.Id] = now;
                 var key = Key(d.Id);
                 if (!_series.TryGetValue(key, out var points)) _series[key] = points = new();
                 var point = new ChargePoint(d.UpdatedUtc, d.Percent.Value, d.State);
@@ -75,7 +88,10 @@ internal sealed class ChargeHistory(string path)
                 {
                     var prev = points[^1];
                     var gap = point.Utc - prev.Utc;
-                    if (gap <= TimeSpan.Zero || gap < TimeSpan.FromMinutes(1) ||
+                    if (gap <= TimeSpan.Zero) continue;
+                    if (gapInSession)
+                        point = point with { Interrupted = true };
+                    else if (gap < TimeSpan.FromMinutes(1) ||
                         (gap < TimeSpan.FromMinutes(10) && prev.Charging == point.Charging)) continue;
                 }
                 points.Add(point);
@@ -110,6 +126,7 @@ internal sealed class ChargeHistory(string path)
             File.Delete(path + ".tmp");
             File.Delete(path);
             _series.Clear();
+            _continuous.Clear();
             _nextSave = default;
             SaveFailed = _dirty = false;
             Revision++;
@@ -120,7 +137,7 @@ internal sealed class ChargeHistory(string path)
 
     // Both ends must be observed. Exclude gaps, sleep and periods of unknown
     // state, and discard spans with an unobserved recharge.
-    internal static Cycle[] RecentCycles(IReadOnlyList<ChargePoint> points)
+    internal static Cycle[] RecentCycles(IReadOnlyList<ChargePoint> points, int limit = 2)
     {
         var cycles = new List<Cycle>();
         DateTime? start = null;
@@ -154,7 +171,7 @@ internal sealed class ChargeHistory(string path)
             active += p.Utc - previous.Utc;
             drop += previous.Level - p.Level;
         }
-        return cycles.TakeLast(2).Reverse().ToArray();
+        return cycles.TakeLast(limit).Reverse().ToArray();
     }
 
     // Weight by observed time. Never interpolate across a suspension or recharge.

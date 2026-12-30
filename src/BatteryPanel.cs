@@ -104,10 +104,51 @@ internal sealed partial class BatteryPanel : Window
         };
     }
 
+    private static FrameworkElement ForecastRow(TimeSpan remaining, ForecastConfidence confidence, bool light)
+    {
+        var line = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        string hint = L.ForecastHint(confidence);
+        line.ToolTip = new ToolTip { Content = new TextBlock { Text = hint, MaxWidth = 250, TextWrapping = TextWrapping.Wrap } };
+        var duration = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 8, 2) };
+        duration.Children.Add(new TextBlock { Text = "\uE823", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) });
+        duration.Children.Add(new TextBlock { Text = L.Estimate(remaining), FontSize = 12, FontWeight = FontWeights.SemiBold });
+        line.Children.Add(duration);
+
+        var badge = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2),
+            Background = SystemParameters.HighContrast ? SystemColors.ControlBrush :
+                new SolidColorBrush(light ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255)) };
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        if (confidence != ForecastConfidence.Session)
+        {
+            var bars = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0) };
+            for (int i = 1; i <= 3; i++)
+            {
+                var bar = new Border { Width = 3, Height = 2 + i * 3, CornerRadius = new CornerRadius(1),
+                    VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 1, 0),
+                    Opacity = i <= (int)confidence ? 1 : .25, Background = SystemColors.ControlTextBrush };
+                if (!SystemParameters.HighContrast) bar.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+                bars.Children.Add(bar);
+            }
+            content.Children.Add(bars);
+        }
+        var caption = new TextBlock { Text = L.ForecastSource(confidence), FontSize = 11 };
+        if (SystemParameters.HighContrast) caption.Foreground = SystemColors.ControlTextBrush;
+        content.Children.Add(caption);
+        badge.Child = content;
+        line.Children.Add(badge);
+        System.Windows.Automation.AutomationProperties.SetName(line, L.Estimate(remaining) + ". " + hint);
+        return line;
+    }
+
     internal void UpdateRows(IEnumerable<DeviceBattery> devices)
     {
         _rows.Children.Clear();
-        bool light = !_notice && SettingsWindow.AppsUseLightTheme();
+#pragma warning disable WPF0001
+        bool light = !_notice && (ThemeMode == ThemeMode.Light ||
+            ThemeMode != ThemeMode.Dark && SettingsWindow.AppsUseLightTheme());
+#pragma warning restore WPF0001
         foreach (var d in devices)
         {
             if (_notice)
@@ -135,7 +176,7 @@ internal sealed partial class BatteryPanel : Window
                 labels.Children.Add(new TextBlock { Text = d.OriginalName, TextWrapping = TextWrapping.Wrap, FontSize = 12 });
             labels.Children.Add(new TextBlock { Text = L.Detail(d), FontSize = 12, Opacity = .8, TextWrapping = TextWrapping.Wrap });
             if (d.Remaining is TimeSpan remaining)
-                labels.Children.Add(new TextBlock { Text = L.Estimate(remaining), FontSize = 12 });
+                labels.Children.Add(ForecastRow(remaining, d.Confidence, light));
             row.Children.Add(labels);
             var card = new StackPanel();
             card.Children.Add(row);

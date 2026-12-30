@@ -66,7 +66,22 @@ internal static class DeviceReport
                 sb.AppendLine($"  CompX keyboard: {KeyboardFeature()}");
             if (device.VendorId == 0x3554 && device.ProductId == 0xFA09)
                 sb.AppendLine($"  AULA: {Providers.AulaProvider.LastCheck}");
-            if ((device.VendorId, device.ProductId) is (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064))
+            if ((device.VendorId, device.ProductId) == (0x3837, 0x3033))
+                sb.AppendLine($"  G75: {Providers.G75Provider.LastCheck}");
+            if ((device.VendorId, device.ProductId) == (0x249A, 0x5C2F))
+            {
+                try
+                {
+                    bool match = DeviceList.Local.GetHidDevices(0x249A, 0x5C2F).Any(d =>
+                        d.DevicePath.Contains("mi_02", StringComparison.OrdinalIgnoreCase) &&
+                        d.GetMaxInputReportLength() == 33 && d.GetMaxOutputReportLength() == 33 &&
+                        Providers.ReceiverProvider.HasUsage(d, 0x00010000));
+                    sb.AppendLine("  " + Providers.ReceiverProfiles.AiroxDiagnostic(match));
+                }
+                catch (Exception ex) { sb.AppendLine($"  XCTECH: descriptor unavailable ({ex.GetType().Name})"); }
+            }
+            if ((device.VendorId, device.ProductId) is (0x3142, 0x00C3) or (0x3837, 0x1018) or
+                (0x1532, 0x057C or 0x057D or 0x054E or 0x0550) or (0x10D6, 0xB011) or (0x291D, 0x385D) or (0x32C2, 0x0064))
                 sb.AppendLine($"  Receiver query: {Providers.ReceiverProvider.LastCheck(device.VendorId.Value, device.ProductId.Value) ?? "no matching query this session"}");
             if (device.VendorId == 0x3151 && device.ProductId == 0x4015)
                 sb.AppendLine("  ROYUAN USB keyboard: wired battery command unknown. Select 3151:4011 for radio diagnostics.");

@@ -31,7 +31,7 @@ internal sealed class RazerProvider : IBatteryProvider
     {
         var result = new List<DeviceBattery>();
         var answered = new HashSet<string>(); // у устройства бывает несколько подходящих коллекций
-        foreach (var dev in DeviceList.Local.GetHidDevices(VendorId).Where(d => !IsAccessory(d.ProductID) && HasControlReport(d)))
+        foreach (var dev in DeviceList.Local.GetHidDevices(VendorId).Where(d => d.ProductID is not (0x057C or 0x057D) && !IsAccessory(d.ProductID) && HasControlReport(d)))
         {
             string product;
             try { product = dev.GetProductName(); }
